@@ -1,6 +1,6 @@
 import { Match } from 'aws-cdk-lib/assertions';
 
-import { synthStacks, templateOf } from './synth';
+import { TEST_SUBDOMAIN, TEST_ZONE, synthStacks, templateOf } from './synth';
 
 describe('DataStack', () => {
   const template = templateOf(synthStacks().data);
@@ -32,6 +32,20 @@ describe('DataStack', () => {
         BlockPublicPolicy: true,
         IgnorePublicAcls: true,
         RestrictPublicBuckets: true,
+      },
+    });
+  });
+
+  it('lets the dashboard read signed links from the bucket, from its own domain only', () => {
+    template.hasResourceProperties('AWS::S3::Bucket', {
+      CorsConfiguration: {
+        CorsRules: [{
+          AllowedMethods: ['GET', 'HEAD'],
+          AllowedOrigins: [`https://${TEST_SUBDOMAIN}.${TEST_ZONE}`],
+          AllowedHeaders: ['*'],
+          ExposedHeaders: ['Content-Type', 'Content-Length', 'ETag'],
+          MaxAge: 3600,
+        }],
       },
     });
   });
