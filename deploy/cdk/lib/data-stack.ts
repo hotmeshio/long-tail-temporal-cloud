@@ -62,6 +62,14 @@ export class DataStack extends cdk.Stack {
       versioned: true,
       removalPolicy: cdk.RemovalPolicy.RETAIN,
       lifecycleRules: [{ noncurrentVersionExpiration: cdk.Duration.days(30) }],
+      // The dashboard reads the signed links it is given, such as the review form's prescription PDF
+      cors: [{
+        allowedMethods: [s3.HttpMethods.GET, s3.HttpMethods.HEAD],
+        allowedOrigins: [`https://${config.domainName}`],
+        allowedHeaders: ['*'],
+        exposedHeaders: ['Content-Type', 'Content-Length', 'ETag'],
+        maxAge: 3600,
+      }],
     });
 
     // --- Secrets ---
