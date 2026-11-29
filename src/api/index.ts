@@ -2,6 +2,7 @@ import { midnightTheme, start } from '@hotmeshio/long-tail';
 import { temporalProvider } from '@hotmeshio/long-tail-temporal/provider';
 
 import { roles } from '../config/roles';
+import { search } from '../config/search';
 import { workers } from '../config/workers';
 import { consoleUrl, type AppConfig } from '../modules/config';
 import { APP_ROLE } from '../modules/constants';
@@ -33,6 +34,7 @@ export async function startLongTail(config: AppConfig) {
     durable: { provider, consoleUrl: consoleUrl(config.temporal) },
     configSource: 'code',
     roles,
+    search,
     workers,
     branding: { themes: [midnightTheme] },
   });

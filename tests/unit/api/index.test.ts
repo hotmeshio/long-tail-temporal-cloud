@@ -23,6 +23,7 @@ describe('startLongTail', () => {
     expect(config.durable.consoleUrl).toBe('https://cloud.temporal.io/namespaces/ns.acct/workflows/{workflowId}');
     expect(config.roles.map((r: Started) => r.role)).toEqual(Object.values(ROLE));
     expect(config.configSource).toBe('code');
+    expect(config.search).toEqual({ enabled: true, facets: ['orderId'] });
     expect(config.workers.map((w: Started) => w.workflow)).toContain(WORKFLOW.EYEGLASS_ORDER_REQUEST);
     expect(config.branding.themes.map((t: Started) => t.id)).toEqual(['midnight']);
   });
