@@ -4,6 +4,22 @@ import { ASSET, CARRIER_STATUS, CHASE_OUTCOME, REVIEW_DECISION, ROLE } from '../
 
 const num = (title: string, bind: string) => ({ type: 'number', title, 'x-lt-bind': bind });
 
+/** Every queue follows the order through its rows. */
+const ORDER = { entity_facet: 'orderId', entity_state_source: 'role' } as const;
+
+/** One step of the order's path on the Pace Board: its prior step and its targets. */
+const step = (after: string | null, slaMinutes: number, perHour: number, workers = 1) => ({
+  ops_visible: true,
+  ...(after ? { parent_role: after } : {}),
+  sla_minutes: slaMinutes,
+  target_per_hour: perHour,
+  worker_count: workers,
+  priority_threshold_minutes: slaMinutes,
+});
+
+/** A queue beside the path: its rows age against an SLA but it is not a step. */
+const aside = (slaMinutes: number) => ({ sla_minutes: slaMinutes, priority_threshold_minutes: slaMinutes });
+
 export const PRESCRIPTION_REVIEW_FORM = {
   title: 'Review this prescription',
   'x-lt-layout': 'split',
@@ -110,6 +126,8 @@ export const PRODUCTION_LIST = {
     { label: 'Order', value: '{{metadata.orderId}}', priority: 1 },
     { label: 'Frame', value: '{{metadata.frameStyle}}', priority: 2 },
     { label: 'Lens blank lot', value: '{{metadata.lotNumber}}', priority: 2 },
+    { label: 'Parse confidence', value: '{{metadata.confidence}}', priority: 2 },
+    { label: 'Checked by a person', value: '{{metadata.reviewed}}', priority: 2 },
     { label: 'Claimed by', value: '{{escalation.assigned_to}}', format: 'user', priority: 2 },
     { label: 'Waiting', value: '{{escalation.created_at}}', format: 'age' },
   ],
@@ -179,6 +197,9 @@ export const roles: LTRoleConfig[] = [
     form_schema: PRESCRIPTION_REVIEW_FORM,
     list_schema: PRESCRIPTION_REVIEW_LIST,
     enforce_schema: true,
+    ops_home_default: true,
+    ...ORDER,
+    ...step(null, 30, 4),
     properties: {
       on_cancel: 'The order goes to customer care to ask the customer for a new copy.',
       on_timeout: 'The order stays on hold.',
@@ -189,12 +210,16 @@ export const roles: LTRoleConfig[] = [
     role: ROLE.CUSTOMER_CARE,
     title: 'Customer care',
     form_schema: CUSTOMER_CARE_FORM,
+    ...ORDER,
+    ...aside(24 * 60),
   },
   {
     role: ROLE.ORDER_DESK,
     title: 'Order desk',
     form_schema: ORDER_DESK_FORM,
     enforce_schema: true,
+    ...ORDER,
+    ...aside(4 * 60),
   },
   {
     role: ROLE.PRODUCTION,
@@ -202,16 +227,24 @@ export const roles: LTRoleConfig[] = [
     description: 'Orders waiting for a factory site to make them',
     form_schema: PRODUCTION_FORM,
     list_schema: PRODUCTION_LIST,
+    ...ORDER,
+    ...step(ROLE.PRESCRIPTION_REVIEW, 120, 4),
+    upstream_roles: [ROLE.ORDER_DESK],
   },
   {
     role: ROLE.CARRIER_PICKUP,
     title: 'Carrier pickups',
     form_schema: CARRIER_PICKUP_FORM,
     list_schema: CARRIER_PICKUP_LIST,
+    ...ORDER,
+    ...step(ROLE.PRODUCTION, 24 * 60, 4),
+    upstream_roles: [ROLE.SHIPPING_DESK],
   },
   {
     role: ROLE.SHIPPING_DESK,
     title: 'Shipping desk',
     form_schema: SHIPPING_DESK_FORM,
+    ...ORDER,
+    ...aside(4 * 60),
   },
 ];

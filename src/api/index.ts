@@ -31,6 +31,7 @@ export async function startLongTail(config: AppConfig) {
     } } } : {}),
     ...(config.nats ? { events: { nats: config.nats } } : {}),
     durable: { provider, consoleUrl: consoleUrl(config.temporal) },
+    configSource: 'code',
     roles,
     workers,
     branding: { themes: [midnightTheme] },

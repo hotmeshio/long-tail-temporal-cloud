@@ -62,6 +62,16 @@ export const ORDER_DEFAULTS = {
   CARRIER: 'Acme Freight',
 } as const;
 
+/** The prescription copy an order can be invoked with; the stand-in parser reads each one its own way. */
+export const PRESCRIPTION_QUALITY = {
+  CLEAN: 'clean',
+  FOLDED: 'folded',
+  SMUDGED: 'smudged',
+  HANDWRITTEN: 'handwritten',
+  FAINT: 'faint',
+} as const;
+export type PrescriptionQuality = typeof PRESCRIPTION_QUALITY[keyof typeof PRESCRIPTION_QUALITY];
+
 /** A parse at or above this confidence skips the review. */
 export const CONFIDENCE_THRESHOLD = 0.85;
 /** The role form version a review row is pinned to. */
