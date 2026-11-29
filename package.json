@@ -1,6 +1,6 @@
 {
   "name": "long-tail-temporal-cloud",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "private": true,
   "description": "Long Tail on Temporal Cloud: the Acme Eyeglass order, from prescription review through production at a factory site to the carrier pickup.",
   "license": "MIT",
@@ -21,7 +21,7 @@
     "make:pdf": "tsx scripts/make-prescription-pdf.ts"
   },
   "dependencies": {
-    "@hotmeshio/long-tail": "^0.42.1",
+    "@hotmeshio/long-tail": "^0.42.2",
     "@hotmeshio/long-tail-temporal": "^0.5.5",
     "@temporalio/activity": "^1.25.0",
     "@temporalio/client": "^1.25.0",
