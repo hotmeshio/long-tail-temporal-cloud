@@ -1,4 +1,4 @@
-import type { AssetName, OrderStatus } from '../modules/constants';
+import type { AssetName, OrderStatus, PrescriptionQuality } from '../modules/constants';
 
 export interface Eye {
   sphere: number;
@@ -51,6 +51,8 @@ export interface EyeglassOrderInput {
   lensMaterial?: string;
   coating?: string;
   carrier?: string;
+  /** The prescription copy to read; omitted, the order id decides. */
+  prescriptionQuality?: PrescriptionQuality | null;
   /** How long the order waits for a site, such as 7d. */
   timeout?: string;
 }

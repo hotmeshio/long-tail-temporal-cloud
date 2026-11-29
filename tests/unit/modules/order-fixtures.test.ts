@@ -1,6 +1,6 @@
-import { CONFIDENCE_THRESHOLD, ORDER_DEFAULTS } from '../../../src/modules/constants';
+import { CONFIDENCE_THRESHOLD, ORDER_DEFAULTS, PRESCRIPTION_QUALITY } from '../../../src/modules/constants';
 import {
-  CLEAR_PARSE, LENS_STOCK, ORDERS_WITHOUT_BLANK, PARSE_BY_ORDER, SAMPLE_ORDER_ID, SAMPLE_PRESCRIPTION, STORY_ORDER_IDS,
+  CLEAR_PARSE, LENS_STOCK, ORDERS_WITHOUT_BLANK, PARSE_BY_ORDER, PARSE_BY_QUALITY, SAMPLE_ORDER_ID, SAMPLE_PRESCRIPTION, STORY_ORDER_IDS,
   frameFileBody,
 } from '../../../src/modules/order-fixtures';
 
@@ -15,6 +15,15 @@ describe('order fixtures', () => {
     for (const parse of Object.values(PARSE_BY_ORDER)) expect(parse.confidence).toBeLessThan(CONFIDENCE_THRESHOLD);
     expect(STORY_ORDER_IDS.filter((id) => id in PARSE_BY_ORDER)).toEqual([SAMPLE_ORDER_ID]);
     expect(CLEAR_PARSE.confidence).toBeGreaterThanOrEqual(CONFIDENCE_THRESHOLD);
+  });
+
+  it('has a parse for every copy quality, and only a clean copy skips review', () => {
+    expect(Object.keys(PARSE_BY_QUALITY)).toEqual(Object.values(PRESCRIPTION_QUALITY));
+    expect(PARSE_BY_QUALITY.clean).toBe(CLEAR_PARSE);
+    for (const quality of Object.values(PRESCRIPTION_QUALITY).filter((q) => q !== PRESCRIPTION_QUALITY.CLEAN)) {
+      expect(PARSE_BY_QUALITY[quality].confidence).toBeLessThan(CONFIDENCE_THRESHOLD);
+    }
+    expect(new Set(Object.values(PARSE_BY_QUALITY)).size).toBe(Object.keys(PARSE_BY_QUALITY).length);
   });
 
   it('carries the sample prescription the PDF shows', () => {

@@ -7,7 +7,7 @@ const { conditional, acts } = vi.hoisted(() => ({
 vi.mock('@temporalio/workflow', () => ({ proxyActivities: () => acts, workflowInfo: () => ({ workflowId: 'order-A-1' }) }));
 vi.mock('@hotmeshio/long-tail-temporal/workflow', () => ({ conditional }));
 
-import { ASSET, CARRIER_STATUS, ORDER_DEFAULTS, ORDER_STATUS, REVIEW_DECISION, ROLE, WAIT_TIMEOUT } from '../../../src/modules/constants';
+import { ASSET, CARRIER_STATUS, ORDER_DEFAULTS, ORDER_STATUS, PRESCRIPTION_QUALITY, REVIEW_DECISION, ROLE, WAIT_TIMEOUT } from '../../../src/modules/constants';
 import { CLEAR_PARSE, PARSE_BY_ORDER, SAMPLE_ORDER_ID, SAMPLE_PRESCRIPTION } from '../../../src/modules/order-fixtures';
 import { eyeglassOrder, eyeglassOrderRequest } from '../../../src/workflows/eyeglass-order';
 
@@ -39,7 +39,7 @@ describe('eyeglassOrder', () => {
     await eyeglassOrder({ orderId: 'A-1' });
     const [key, wait] = conditional.mock.calls[0];
     expect(key).toBe('production-A-1');
-    expect(wait).toMatchObject({ signalKey: 'production-A-1', timeout: WAIT_TIMEOUT.PRODUCTION, metadata: { orderId: 'A-1', lotNumber: 'LOT-4417' } });
+    expect(wait).toMatchObject({ signalKey: 'production-A-1', timeout: WAIT_TIMEOUT.PRODUCTION, metadata: { orderId: 'A-1', lotNumber: 'LOT-4417', confidence: CLEAR_PARSE.confidence, reviewed: false } });
     expect(wait.data).toMatchObject({
       orderId: 'A-1', frameStyle: ORDER_DEFAULTS.FRAME_STYLE, lotNumber: 'LOT-4417', signalKey: 'production-A-1', prescription: CLEAR_PARSE.values,
     });
@@ -67,6 +67,13 @@ describe('eyeglassOrder', () => {
     expect((await eyeglassOrder({ orderId: 'A-1' })).status).toBe(ORDER_STATUS.SHIPPED);
     expect(waitsIn()).toEqual([ROLE.PRESCRIPTION_REVIEW, ROLE.PRODUCTION, ROLE.CARRIER_PICKUP]);
     expect(acts.savePrescription).toHaveBeenCalledWith({ orderId: 'A-1', prescription: corrected, reviewedBy: 'user-9' });
+    expect(conditional.mock.calls[1][1].metadata).toMatchObject({ confidence: PARSE_BY_ORDER[SAMPLE_ORDER_ID].confidence, reviewed: true });
+  });
+
+  it('reads the prescription copy the caller chose', async () => {
+    conditional.mockResolvedValueOnce(OUTCOME).mockResolvedValueOnce(SCAN);
+    await eyeglassOrder({ orderId: 'A-1', prescriptionQuality: PRESCRIPTION_QUALITY.SMUDGED });
+    expect(acts.parsePrescription).toHaveBeenCalledWith({ orderId: 'A-1', quality: PRESCRIPTION_QUALITY.SMUDGED });
   });
 
   it('ends without production when review does not confirm', async () => {

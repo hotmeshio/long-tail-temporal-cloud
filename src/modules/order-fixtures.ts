@@ -1,3 +1,4 @@
+import { PRESCRIPTION_QUALITY, type PrescriptionQuality } from './constants';
 import type { LensBlank, Prescription, PrescriptionParse } from '../types/order';
 
 // The sample data the stand-in parser, stock check and carrier booking answer from.
@@ -65,6 +66,14 @@ const FAINT_PARSE: PrescriptionParse = {
   },
   confidence: 0.81,
   summary: 'The fax is faint. Both cylinders are worth a second look.',
+};
+
+export const PARSE_BY_QUALITY: Record<PrescriptionQuality, PrescriptionParse> = {
+  [PRESCRIPTION_QUALITY.CLEAN]: CLEAR_PARSE,
+  [PRESCRIPTION_QUALITY.FOLDED]: FOLDED_PARSE,
+  [PRESCRIPTION_QUALITY.SMUDGED]: SMUDGED_PARSE,
+  [PRESCRIPTION_QUALITY.HANDWRITTEN]: HANDWRITTEN_PARSE,
+  [PRESCRIPTION_QUALITY.FAINT]: FAINT_PARSE,
 };
 
 export const PARSE_BY_ORDER: Record<string, PrescriptionParse> = {

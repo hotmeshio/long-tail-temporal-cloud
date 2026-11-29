@@ -21,6 +21,7 @@ export async function eyeglassOrder(input: EyeglassOrderInput): Promise<Eyeglass
     lensMaterial = ORDER_DEFAULTS.LENS_MATERIAL,
     coating = ORDER_DEFAULTS.COATING,
     carrier = ORDER_DEFAULTS.CARRIER,
+    prescriptionQuality,
     timeout = WAIT_TIMEOUT.PRODUCTION,
   } = input;
 
@@ -28,8 +29,9 @@ export async function eyeglassOrder(input: EyeglassOrderInput): Promise<Eyeglass
   const files = await stageOrderFiles({ orderId, frameStyle });
 
   // 2. Read the prescription; a person confirms a low-confidence read
-  const parse = await parsePrescription({ orderId });
-  const review: ReviewOutcome = parse.confidence >= CONFIDENCE_THRESHOLD
+  const parse = await parsePrescription({ orderId, quality: prescriptionQuality });
+  const reviewed = parse.confidence < CONFIDENCE_THRESHOLD;
+  const review: ReviewOutcome = !reviewed
     ? { confirmed: true, prescription: parse.values }
     : await reviewPrescription(orderId, parse, files.prescription.path);
   if (!review.confirmed) return { orderId, status: review.status };
@@ -56,7 +58,7 @@ export async function eyeglassOrder(input: EyeglassOrderInput): Promise<Eyeglass
     subtype: ESCALATION_SUBTYPE.AWAITING_SITE,
     signalKey: key,
     description: `Make ${frameStyle} glasses for order ${orderId}`,
-    metadata: { orderId, frameStyle, lotNumber },
+    metadata: { orderId, frameStyle, lotNumber, confidence: parse.confidence, reviewed },
     data: { ...order },
     files: [
       { path: files.frame.path, as: ASSET.FRAME, name: `${frameStyle}${ORDER_FILE.FRAME_SUFFIX}` },

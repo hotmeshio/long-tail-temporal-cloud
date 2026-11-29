@@ -30,6 +30,8 @@ eyeglassOrder
 
 Each role owns the form its rows are closed with (`src/config/roles.ts`). The review form shows every parsed field with the model's confidence beside it, and the prescription PDF travels with the row as a signed file.
 
+The roles are declared in code and applied on every boot (`configSource: 'code'`). The Pace Board shows the order's path as three steps, each with its SLA and hourly target: `prescription-review` (the home board), `production`, then `carrier-pickup`. The order desk feeds production and the shipping desk feeds the pickup. Every queue keys its rows by `orderId`, so one order is followed across all of them. Each production row carries the parse `confidence` and `reviewed`, which says whether a person checked the prescription.
+
 The workflow returns `{ orderId, status }`:
 
 | Status | The order ended because |
@@ -107,7 +109,7 @@ The script starts each order through the same API the dashboard uses and prints 
 3. The `production` queue holds the orders a site will claim.
 4. Pick the `carrier-pickup` queue once a site has reported. Confirm the scan and the order completes as `shipped`. A pickup that waits past its deadline opens a row for the `shipping-desk`.
 
-Start any other order from the dashboard's Invoke page (`eyeglassOrderRequest`) or over the API:
+Start any other order from the dashboard's Invoke page (`eyeglassOrderRequest`) or over the API. **Prescription copy** picks how the prescription reads: `clean` goes straight to production, while `folded`, `smudged`, `handwritten` and `faint` each score under 0.85 and open a review row with their own doubt. Left empty, the order id decides.
 
 ```bash
 TOKEN=$(curl -s localhost:3600/api/auth/login -H 'content-type: application/json' \
@@ -115,7 +117,7 @@ TOKEN=$(curl -s localhost:3600/api/auth/login -H 'content-type: application/json
 
 curl -s localhost:3600/api/workflows/eyeglassOrderRequest/invoke \
   -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
-  -d '{"workflowId":"order-A-2001","data":{"orderId":"A-2001","frameStyle":"round-48"}}'
+  -d '{"workflowId":"order-A-2001","data":{"orderId":"A-2001","frameStyle":"round-48","prescriptionQuality":"handwritten"}}'
 ```
 
 ## Run it on Temporal Cloud
