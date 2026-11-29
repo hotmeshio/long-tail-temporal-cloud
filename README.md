@@ -30,7 +30,7 @@ eyeglassOrder
 
 Each role owns the form its rows are closed with (`src/config/roles.ts`). The review form shows every parsed field with the model's confidence beside it, and the prescription PDF travels with the row as a signed file.
 
-The roles are declared in code and applied on every boot (`configSource: 'code'`). The Pace Board shows the order's path as three steps, each with its SLA and hourly target: `prescription-review` (the home board), `production`, then `carrier-pickup`. The order desk feeds production and the shipping desk feeds the pickup. Every queue keys its rows by `orderId`, so one order is followed across all of them. Each production row carries the parse `confidence` and `reviewed`, which says whether a person checked the prescription.
+The roles are declared in code and applied on every boot (`configSource: 'code'`). The Pace Board shows the order's path as three steps, each with its SLA and hourly target: `prescription-review` (the home board), `production`, then `carrier-pickup`. The order desk feeds production and the shipping desk feeds the pickup. Every queue keys its rows by `orderId`, so one order is followed across all of them, and the search bar in the header finds every row of an order by its `orderId`, newest first. Each production row carries the parse `confidence` and `reviewed`, which says whether a person checked the prescription.
 
 The workflow returns `{ orderId, status }`:
 
