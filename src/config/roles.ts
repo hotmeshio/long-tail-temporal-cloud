@@ -2,7 +2,10 @@ import type { LTRoleConfig } from '@hotmeshio/long-tail';
 
 import { ASSET, CARRIER_STATUS, CHASE_OUTCOME, REVIEW_DECISION, ROLE } from '../modules/constants';
 
-const num = (title: string, bind: string) => ({ type: 'number', title, 'x-lt-bind': bind });
+const EYES = 'eyes';
+
+/** One eye's value; the pair renders left beside right. */
+const eye = (title: string, bind: string) => ({ type: 'number', title, 'x-lt-bind': bind, 'x-lt-column-group': EYES });
 
 /** Every queue follows the order through its rows. */
 const ORDER = { entity_facet: 'orderId', entity_state_source: 'role' } as const;
@@ -32,8 +35,8 @@ export const PRESCRIPTION_REVIEW_FORM = {
   },
   'x-lt-order': [
     'prescription', 'orderId', 'confidence', 'summary',
-    'rightSphere', 'leftSphere', 'rightCylinder', 'leftCylinder',
-    'rightAxis', 'leftAxis', 'rightAdd', 'leftAdd',
+    'leftSphere', 'rightSphere', 'leftCylinder', 'rightCylinder',
+    'leftAxis', 'rightAxis', 'leftAdd', 'rightAdd',
     'pd', 'decision', 'reason', 'notes',
   ],
   required: ['decision', 'reason'],
@@ -47,15 +50,15 @@ export const PRESCRIPTION_REVIEW_FORM = {
     },
     orderId: { type: 'string', title: 'Order', readOnly: true },
     confidence: { type: 'number', title: 'Parse confidence', readOnly: true },
-    summary: { type: 'string', title: "Model's note", readOnly: true, 'x-lt-span': 2 },
-    rightSphere: num('Right sphere', 'right.sphere'),
-    leftSphere: num('Left sphere', 'left.sphere'),
-    rightCylinder: num('Right cylinder', 'right.cylinder'),
-    leftCylinder: num('Left cylinder', 'left.cylinder'),
-    rightAxis: num('Right axis', 'right.axis'),
-    leftAxis: num('Left axis', 'left.axis'),
-    rightAdd: num('Right add', 'right.add'),
-    leftAdd: num('Left add', 'left.add'),
+    summary: { type: 'string', title: "Model's note", readOnly: true },
+    leftSphere: eye('Left sphere', 'left.sphere'),
+    rightSphere: eye('Right sphere', 'right.sphere'),
+    leftCylinder: eye('Left cylinder', 'left.cylinder'),
+    rightCylinder: eye('Right cylinder', 'right.cylinder'),
+    leftAxis: eye('Left axis', 'left.axis'),
+    rightAxis: eye('Right axis', 'right.axis'),
+    leftAdd: eye('Left add', 'left.add'),
+    rightAdd: eye('Right add', 'right.add'),
     pd: { type: 'number', title: 'PD' },
     decision: {
       type: 'string',
@@ -70,9 +73,8 @@ export const PRESCRIPTION_REVIEW_FORM = {
       format: 'textarea',
       title: 'What is unreadable',
       'x-lt-showIf': `resolver.decision=${REVIEW_DECISION.REJECT}`,
-      'x-lt-span': 2,
     },
-    notes: { type: 'string', format: 'textarea', title: 'Notes', 'x-lt-span': 2 },
+    notes: { type: 'string', format: 'textarea', title: 'Notes' },
   },
 };
 

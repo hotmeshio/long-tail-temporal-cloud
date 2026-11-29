@@ -38,6 +38,17 @@ describe('roles', () => {
     expect(form.properties.reason['x-lt-showIf']).toBe('resolver.decision=reject');
   });
 
+  it('pairs each eye value left beside right, then the PD, the decision and the notes', () => {
+    const form = formOf(ROLE.PRESCRIPTION_REVIEW);
+    const eyes = ['leftSphere', 'rightSphere', 'leftCylinder', 'rightCylinder', 'leftAxis', 'rightAxis', 'leftAdd', 'rightAdd'];
+    const order = form['x-lt-order'] as string[];
+    expect(order.slice(order.indexOf('leftSphere'), order.indexOf('leftSphere') + eyes.length)).toEqual(eyes);
+    expect(order.slice(-4)).toEqual(['pd', 'decision', 'reason', 'notes']);
+    for (const key of eyes) expect(form.properties[key]['x-lt-column-group']).toBe('eyes');
+    for (const key of ['pd', 'decision', 'reason', 'notes']) expect(form.properties[key]['x-lt-column-group']).toBeUndefined();
+    expect(form['x-lt-layout']).toBe('split');
+  });
+
   it('enforces the review and order desk forms', () => {
     expect(roleOf(ROLE.PRESCRIPTION_REVIEW).enforce_schema).toBe(true);
     expect(roleOf(ROLE.ORDER_DESK).enforce_schema).toBe(true);

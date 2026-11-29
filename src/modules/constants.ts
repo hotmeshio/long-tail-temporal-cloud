@@ -75,7 +75,7 @@ export type PrescriptionQuality = typeof PRESCRIPTION_QUALITY[keyof typeof PRESC
 /** A parse at or above this confidence skips the review. */
 export const CONFIDENCE_THRESHOLD = 0.85;
 /** The role form version a review row is pinned to. */
-export const REVIEW_SCHEMA_VERSION = 1;
+export const REVIEW_SCHEMA_VERSION = 2;
 export const REVIEW_PRIORITY = 2;
 export const CHASE_PRIORITY = 1;
 
