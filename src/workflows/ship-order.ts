@@ -28,7 +28,7 @@ export async function shipOrder(booking: Booking): Promise<OrderStatus> {
       role: ROLE.SHIPPING,
       type: ESCALATION_TYPE.SHIPPING,
       subtype: ESCALATION_SUBTYPE.AWAITING_PICKUP,
-      description: `Waiting for ${carrier} to pick up ${orderId}`,
+      description: `${orderId} needs shipping by ${carrier}`,
       metadata: { orderId, carrier, bookingRef },
       timeout: WAIT_TIMEOUT.PICKUP,
       signalKey: key,
@@ -50,7 +50,7 @@ export async function chaseCarrier(orderId: string): Promise<ChaseAnswer | false
     role: ROLE.SHIPPING_CLERK,
     type: ESCALATION_TYPE.SHIPPING,
     priority: CHASE_PRIORITY,
-    description: `No pickup for ${orderId} after ${CHASE_AFTER}. Call the carrier, then rebook or cancel.`,
+    description: `${orderId} needs a carrier call: no pickup after ${CHASE_AFTER}`,
     metadata: { orderId, reason: CHASE_REASON },
     timeout: WAIT_TIMEOUT.CHASE,
   });
