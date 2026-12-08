@@ -1,12 +1,12 @@
-import { ROLE, productionKey } from '../modules/constants';
+import { ROLE, manufacturingKey } from '../modules/constants';
 import { STORY_ORDER_IDS } from '../modules/order-fixtures';
 import { issueBotKey, type AdminLogin } from './bot-key';
 import { SMOKE_BOT, SMOKE_OUTCOME } from './handoff-smoke';
 import { awaitPendingWait, listWaits, resolveWait, signInAdmin, startOrder } from './order-api';
 
 export interface StoryOptions {
-  /** Orders whose production a bot reports, so they wait for the carrier without a site running. */
-  reportProduction?: string[];
+  /** Orders whose manufacturing a bot reports, so they wait for the carrier without a site running. */
+  reportManufacturing?: string[];
   timeoutMs?: number;
   pollMs?: number;
 }
@@ -28,7 +28,7 @@ const DEFAULT_POLL_MS = 1000;
  */
 export async function seedStory(url: string, admin: AdminLogin, options: StoryOptions = {}): Promise<StoryOrder[]> {
   const polling = { timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS, pollMs: options.pollMs ?? DEFAULT_POLL_MS };
-  const reportProduction = options.reportProduction ?? [];
+  const reportManufacturing = options.reportManufacturing ?? [];
   const token = await signInAdmin(url, admin);
 
   // 1. Start the orders that are not there yet
@@ -42,13 +42,13 @@ export async function seedStory(url: string, admin: AdminLogin, options: StoryOp
   // 2. Wait for each to park
   for (const orderId of STORY_ORDER_IDS) await awaitPendingWait(url, token, orderId, polling);
 
-  // 3. Report production for the named orders that still wait for a site
-  for (const orderId of reportProduction) {
+  // 3. Report manufacturing for the named orders that still wait for a site
+  for (const orderId of reportManufacturing) {
     const row = await awaitPendingWait(url, token, orderId, polling);
-    if (row.role !== ROLE.PRODUCTION) continue;
+    if (row.role !== ROLE.MANUFACTURING) continue;
     const bot = await issueBotKey(url, admin, SMOKE_BOT, { attempts: 1 });
-    await resolveWait(url, bot.apiKey, productionKey(orderId), { ...SMOKE_OUTCOME });
-    await awaitPendingWait(url, token, orderId, polling, ROLE.CARRIER_PICKUP);
+    await resolveWait(url, bot.apiKey, manufacturingKey(orderId), { ...SMOKE_OUTCOME });
+    await awaitPendingWait(url, token, orderId, polling, ROLE.SHIPPING);
   }
 
   // 4. Report where each order waits

@@ -57,8 +57,8 @@ export interface EyeglassOrderInput {
   timeout?: string;
 }
 
-/** What a site receives when it claims the production row. The site repo declares the same shape. */
-export interface ProductionOrder {
+/** What a site receives when it claims the manufacturing row. The site repo declares the same shape. */
+export interface ManufacturingOrder {
   orderId: string;
   frameStyle: string;
   lensMaterial: string;
@@ -70,7 +70,7 @@ export interface ProductionOrder {
 }
 
 /** What a site reports when the glasses are packed. The site repo declares the same shape. */
-export interface ProductionOutcome {
+export interface ManufacturingOutcome {
   completed: boolean;
   site: string;
   binKey?: string;

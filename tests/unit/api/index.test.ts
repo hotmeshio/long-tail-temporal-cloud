@@ -41,7 +41,7 @@ describe('startLongTail', () => {
     expect(config.server).toEqual({ enabled: false });
     expect(config.database).toMatchObject({ host: 'pg' });
     expect(config.durable.provider).toMatchObject({ name: 'temporal' });
-    expect(config.roles.map((r: Started) => r.role)).toContain(ROLE.PRODUCTION);
+    expect(config.roles.map((r: Started) => r.role)).toContain(ROLE.MANUFACTURING);
   });
 
   it('uses a connection string when one is set, else the Postgres fields', async () => {

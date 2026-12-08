@@ -16,8 +16,8 @@ describe('shipOrder', () => {
     conditional.mockResolvedValueOnce(scan(CARRIER_STATUS.PICKED_UP));
     expect(await shipOrder(BOOKING)).toBe(ORDER_STATUS.SHIPPED);
     const [key, wait] = conditional.mock.calls[0];
-    expect(key).toBe('carrier-pickup-A-1042');
-    expect(wait).toMatchObject({ role: ROLE.CARRIER_PICKUP, signalKey: key, timeout: WAIT_TIMEOUT.PICKUP, metadata: BOOKING });
+    expect(key).toBe('shipping-A-1042');
+    expect(wait).toMatchObject({ role: ROLE.SHIPPING, signalKey: key, timeout: WAIT_TIMEOUT.PICKUP, metadata: BOOKING });
   });
 
   it('ends as refused when the carrier refuses the parcel', async () => {
@@ -34,10 +34,10 @@ describe('shipOrder', () => {
   it('chases an overdue pickup and waits again under a new key once rebooked', async () => {
     conditional.mockResolvedValueOnce(false).mockResolvedValueOnce(REBOOKED).mockResolvedValueOnce(scan(CARRIER_STATUS.PICKED_UP));
     expect(await shipOrder(BOOKING)).toBe(ORDER_STATUS.SHIPPED);
-    expect(keys()).toEqual(['carrier-pickup-A-1042', 'carrier-chase-A-1042', 'carrier-pickup-A-1042-2']);
+    expect(keys()).toEqual(['shipping-A-1042', 'carrier-chase-A-1042', 'shipping-A-1042-2']);
   });
 
-  it('ends as cancelled when the shipping desk cancels the shipment', async () => {
+  it('ends as cancelled when the shipping clerk cancels the shipment', async () => {
     conditional.mockResolvedValueOnce(false).mockResolvedValueOnce({ outcome: CHASE_OUTCOME.CANCELLED });
     expect(await shipOrder(BOOKING)).toBe(ORDER_STATUS.CANCELLED);
   });
@@ -56,11 +56,11 @@ describe('shipOrder', () => {
 });
 
 describe('chaseCarrier', () => {
-  it('opens a shipping desk row for the order and returns the answer', async () => {
+  it('opens a shipping clerk row for the order and returns the answer', async () => {
     conditional.mockResolvedValueOnce(REBOOKED);
     expect(await chaseCarrier('A-1042')).toBe(REBOOKED);
     const [key, wait] = conditional.mock.calls[0];
     expect(key).toBe('carrier-chase-A-1042');
-    expect(wait).toMatchObject({ role: ROLE.SHIPPING_DESK, metadata: { orderId: 'A-1042', reason: CHASE_REASON }, timeout: WAIT_TIMEOUT.CHASE });
+    expect(wait).toMatchObject({ role: ROLE.SHIPPING_CLERK, metadata: { orderId: 'A-1042', reason: CHASE_REASON }, timeout: WAIT_TIMEOUT.CHASE });
   });
 });

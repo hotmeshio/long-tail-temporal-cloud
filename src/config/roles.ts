@@ -109,8 +109,8 @@ export const ORDER_DESK_FORM = {
   },
 };
 
-export const PRODUCTION_FORM = {
-  title: 'Report production',
+export const MANUFACTURING_FORM = {
+  title: 'Report manufacturing',
   required: ['completed', 'site'],
   'x-lt-order': ['completed', 'site', 'binKey', 'destination', 'notes'],
   properties: {
@@ -122,7 +122,7 @@ export const PRODUCTION_FORM = {
   },
 };
 
-export const PRODUCTION_LIST = {
+export const MANUFACTURING_LIST = {
   'x-lt-layout': 'facet-table',
   'x-lt-columns': [
     { label: 'Order', value: '{{metadata.orderId}}', priority: 1 },
@@ -194,8 +194,8 @@ export const SHIPPING_DESK_FORM = {
 /** The queues an order moves through. Each role owns the form its rows are closed with. */
 export const roles: LTRoleConfig[] = [
   {
-    role: ROLE.PRESCRIPTION_REVIEW,
-    title: 'Prescription review',
+    role: ROLE.PRESCRIPTION_REVIEWER,
+    title: 'Prescription reviewer',
     form_schema: PRESCRIPTION_REVIEW_FORM,
     list_schema: PRESCRIPTION_REVIEW_LIST,
     enforce_schema: true,
@@ -203,48 +203,48 @@ export const roles: LTRoleConfig[] = [
     ...ORDER,
     ...step(null, 30, 4),
     properties: {
-      on_cancel: 'The order goes to customer care to ask the customer for a new copy.',
+      on_cancel: 'The order goes to the care agent to ask the customer for a new copy.',
       on_timeout: 'The order stays on hold.',
       worked_by: 'both',
     },
   },
   {
-    role: ROLE.CUSTOMER_CARE,
-    title: 'Customer care',
+    role: ROLE.CARE_AGENT,
+    title: 'Care agent',
     form_schema: CUSTOMER_CARE_FORM,
     ...ORDER,
     ...aside(24 * 60),
   },
   {
-    role: ROLE.ORDER_DESK,
-    title: 'Order desk',
+    role: ROLE.ORDER_CLERK,
+    title: 'Order clerk',
     form_schema: ORDER_DESK_FORM,
     enforce_schema: true,
     ...ORDER,
     ...aside(4 * 60),
   },
   {
-    role: ROLE.PRODUCTION,
-    title: 'Production',
-    description: 'Orders waiting for a factory site to make them',
-    form_schema: PRODUCTION_FORM,
-    list_schema: PRODUCTION_LIST,
+    role: ROLE.MANUFACTURING,
+    title: 'Manufacturing',
+    description: 'Orders waiting for a manufacturer to make them',
+    form_schema: MANUFACTURING_FORM,
+    list_schema: MANUFACTURING_LIST,
     ...ORDER,
-    ...step(ROLE.PRESCRIPTION_REVIEW, 120, 4),
-    upstream_roles: [ROLE.ORDER_DESK],
+    ...step(ROLE.PRESCRIPTION_REVIEWER, 120, 4),
+    upstream_roles: [ROLE.ORDER_CLERK],
   },
   {
-    role: ROLE.CARRIER_PICKUP,
-    title: 'Carrier pickups',
+    role: ROLE.SHIPPING,
+    title: 'Shipping',
     form_schema: CARRIER_PICKUP_FORM,
     list_schema: CARRIER_PICKUP_LIST,
     ...ORDER,
-    ...step(ROLE.PRODUCTION, 24 * 60, 4),
-    upstream_roles: [ROLE.SHIPPING_DESK],
+    ...step(ROLE.MANUFACTURING, 24 * 60, 4),
+    upstream_roles: [ROLE.SHIPPING_CLERK],
   },
   {
-    role: ROLE.SHIPPING_DESK,
-    title: 'Shipping desk',
+    role: ROLE.SHIPPING_CLERK,
+    title: 'Shipping clerk',
     form_schema: SHIPPING_DESK_FORM,
     ...ORDER,
     ...aside(4 * 60),

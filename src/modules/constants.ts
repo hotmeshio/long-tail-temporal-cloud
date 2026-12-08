@@ -4,12 +4,12 @@ export const APP_ROLE = { API: 'api', WORKER: 'worker', BOTH: 'both' } as const;
 export type AppRole = typeof APP_ROLE[keyof typeof APP_ROLE];
 
 export const ROLE = {
-  PRESCRIPTION_REVIEW: 'prescription-review',
-  CUSTOMER_CARE: 'customer-care',
-  ORDER_DESK: 'order-desk',
-  PRODUCTION: 'production',
-  CARRIER_PICKUP: 'carrier-pickup',
-  SHIPPING_DESK: 'shipping-desk',
+  PRESCRIPTION_REVIEWER: 'prescription-reviewer',
+  CARE_AGENT: 'care-agent',
+  ORDER_CLERK: 'order-clerk',
+  MANUFACTURING: 'manufacturing',
+  SHIPPING: 'shipping',
+  SHIPPING_CLERK: 'shipping-clerk',
 } as const;
 export type Role = typeof ROLE[keyof typeof ROLE];
 export const ROLE_TYPE = { MEMBER: 'member' } as const;
@@ -21,10 +21,10 @@ export const ESCALATION_TYPE = {
   PRESCRIPTION_REVIEW: 'prescription-review',
   NEW_COPY: 'new-copy',
   MISSING_BLANK: 'missing-blank',
-  PRODUCTION: 'production',
+  MANUFACTURING: 'manufacturing',
   SHIPPING: 'shipping',
 } as const;
-export const ESCALATION_SUBTYPE = { AWAITING_SITE: 'awaiting-site', AWAITING_PICKUP: 'awaiting-pickup' } as const;
+export const ESCALATION_SUBTYPE = { AWAITING_MANUFACTURER: 'awaiting-manufacturer', AWAITING_PICKUP: 'awaiting-pickup' } as const;
 
 export const ORDER_STATUS = {
   SHIPPED: 'shipped',
@@ -82,7 +82,7 @@ export const CHASE_PRIORITY = 1;
 export const WAIT_TIMEOUT = {
   REVIEW: '72h',
   ORDER_DESK: '48h',
-  PRODUCTION: '7d',
+  MANUFACTURING: '7d',
   PICKUP: '48h',
   CHASE: '24h',
 } as const;
@@ -112,13 +112,13 @@ export function blankKey(orderId: string): string {
 }
 
 /** The signal key a site resolves an order's wait by. */
-export function productionKey(orderId: string): string {
-  return `production-${orderId}`;
+export function manufacturingKey(orderId: string): string {
+  return `manufacturing-${orderId}`;
 }
 
 /** The signal key a carrier scan resolves by. A rebooked pickup waits under a numbered key. */
 export function pickupKey(orderId: string, round = 1): string {
-  return round === 1 ? `carrier-pickup-${orderId}` : `carrier-pickup-${orderId}-${round}`;
+  return round === 1 ? `shipping-${orderId}` : `shipping-${orderId}-${round}`;
 }
 
 export function chaseKey(orderId: string): string {

@@ -12,7 +12,7 @@ vi.mock('@hotmeshio/long-tail', () => ({
 import { WORKFLOW_BOT, workflowConnection } from '../../../src/config/workflow-bot';
 import { BOT, ROLE, ROLE_TYPE } from '../../../src/modules/constants';
 
-const BOT_ROLE = { role: ROLE.PRODUCTION, type: ROLE_TYPE.MEMBER };
+const BOT_ROLE = { role: ROLE.MANUFACTURING, type: ROLE_TYPE.MEMBER };
 const existing = { id: 'bot-7', external_id: BOT.WORKFLOWS };
 
 beforeEach(() => {

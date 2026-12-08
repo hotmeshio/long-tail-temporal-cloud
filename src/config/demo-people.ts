@@ -11,13 +11,13 @@ export interface DemoPerson {
 const STATUS_CREATED = 201;
 const STATUS_EXISTS = 409;
 
-/** One member for each role a person works. The production role is worked by the site's bot. */
+/** One member for each role a person works. The manufacturing role is worked by the site's bot. */
 export const DEMO_PEOPLE: DemoPerson[] = [
-  { externalId: 'riley', displayName: 'Riley Chen', role: ROLE.PRESCRIPTION_REVIEW },
-  { externalId: 'morgan', displayName: 'Morgan Diaz', role: ROLE.CUSTOMER_CARE },
-  { externalId: 'sam', displayName: 'Sam Okafor', role: ROLE.ORDER_DESK },
-  { externalId: 'casey', displayName: 'Casey Lund', role: ROLE.CARRIER_PICKUP },
-  { externalId: 'devon', displayName: 'Devon Park', role: ROLE.SHIPPING_DESK },
+  { externalId: 'riley', displayName: 'Riley Chen', role: ROLE.PRESCRIPTION_REVIEWER },
+  { externalId: 'morgan', displayName: 'Morgan Diaz', role: ROLE.CARE_AGENT },
+  { externalId: 'sam', displayName: 'Sam Okafor', role: ROLE.ORDER_CLERK },
+  { externalId: 'casey', displayName: 'Casey Lund', role: ROLE.SHIPPING },
+  { externalId: 'devon', displayName: 'Devon Park', role: ROLE.SHIPPING_CLERK },
 ];
 
 /** Create the demo people who are not there yet. A person who exists is left as they are. */

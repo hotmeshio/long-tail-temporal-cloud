@@ -2,7 +2,7 @@
 
 The cloud half of the Acme Eyeglass order, on Long Tail and Temporal.
 
-A customer orders a pair of glasses and uploads a prescription. One Temporal workflow, `eyeglassOrder`, carries the order from the prescription to the carrier pickup. Each place the order waits for someone is one `conditional()` call, and each wait is a row in a role's queue. People close rows from the dashboard. A factory site closes the production row over HTTPS, so the factory network accepts no inbound connections.
+A customer orders a pair of glasses and uploads a prescription. One Temporal workflow, `eyeglassOrder`, carries the order from the prescription to the carrier pickup. Each place the order waits for someone is one `conditional()` call, and each wait is a row in a role's queue. People close rows from the dashboard. A factory site, the manufacturer, closes the manufacturing row over HTTPS, so the factory network accepts no inbound connections.
 
 The site half lives in [long-tail-dbos-onprem](https://github.com/hotmeshio/long-tail-dbos-onprem).
 
@@ -11,26 +11,26 @@ The site half lives in [long-tail-dbos-onprem](https://github.com/hotmeshio/long
 ```
 eyeglassOrder
   1. stage the prescription PDF and the frame print file
-  2. read the prescription        confidence under 0.85  ──▶  prescription-review
-                                  reviewer asks for a copy ─▶  customer-care
-  3. pick a lens blank            stock has none         ──▶  order-desk
-  4. hand production to a site                           ──▶  production
-  5. book the carrier, wait for the pickup scan          ──▶  carrier-pickup
-                                  pickup overdue         ──▶  shipping-desk
+  2. read the prescription        confidence under 0.85  ──▶  prescription-reviewer
+                                  reviewer asks for a copy ─▶  care-agent
+  3. pick a lens blank            stock has none         ──▶  order-clerk
+  4. hand manufacturing to a site                        ──▶  manufacturing
+  5. book the carrier, wait for the pickup scan          ──▶  shipping
+                                  pickup overdue         ──▶  shipping-clerk
 ```
 
 | Role | Who works it | The row asks | Signal key |
 |---|---|---|---|
-| `prescription-review` | Riley Chen | Confirm or correct the parsed prescription, or ask for a clearer copy | `review-<workflowId>` |
-| `customer-care` | Morgan Diaz | Ask the customer for a new copy and record the reply | `copy-<workflowId>` |
-| `order-desk` | Sam Okafor | Name the lens blank lot that fills the order | `blank-<orderId>` |
-| `production` | a site's bot (`site-1`) | Make the glasses and report the outcome | `production-<orderId>` |
-| `carrier-pickup` | Casey Lund | Confirm the carrier's pickup scan | `carrier-pickup-<orderId>` |
-| `shipping-desk` | Devon Park | Call the carrier, then rebook or cancel | `carrier-chase-<orderId>` |
+| `prescription-reviewer` | Riley Chen | Confirm or correct the parsed prescription, or ask for a clearer copy | `review-<workflowId>` |
+| `care-agent` | Morgan Diaz | Ask the customer for a new copy and record the reply | `copy-<workflowId>` |
+| `order-clerk` | Sam Okafor | Name the lens blank lot that fills the order | `blank-<orderId>` |
+| `manufacturing` | a site's bot (`site-1`) | Make the glasses and report the outcome | `manufacturing-<orderId>` |
+| `shipping` | Casey Lund | Confirm the carrier's pickup scan | `shipping-<orderId>` |
+| `shipping-clerk` | Devon Park | Call the carrier, then rebook or cancel | `carrier-chase-<orderId>` |
 
 Each role owns the form its rows are closed with (`src/config/roles.ts`). The review form shows every parsed field with the model's confidence beside it, and the prescription PDF travels with the row as a signed file.
 
-The roles are declared in code and applied on every boot (`configSource: 'code'`). The Pace Board shows the order's path as three steps, each with its SLA and hourly target: `prescription-review` (the home board), `production`, then `carrier-pickup`. The order desk feeds production and the shipping desk feeds the pickup. Every queue keys its rows by `orderId`, so one order is followed across all of them, and the search bar in the header finds every row of an order by its `orderId`, newest first. Each production row carries the parse `confidence` and `reviewed`, which says whether a person checked the prescription.
+The roles are declared in code and applied on every boot (`configSource: 'code'`). The Pace Board shows the order's path as three steps, each with its SLA and hourly target: `prescription-reviewer` (the home board), `manufacturing`, then `shipping`. The order clerk feeds manufacturing and the shipping clerk feeds shipping. Every queue keys its rows by `orderId`, so one order is followed across all of them, and the search bar in the header finds every row of an order by its `orderId`, newest first. Each manufacturing row carries the parse `confidence` and `reviewed`, which says whether a person checked the prescription.
 
 The workflow returns `{ orderId, status }`:
 
@@ -38,11 +38,11 @@ The workflow returns `{ orderId, status }`:
 |---|---|
 | `shipped` | the carrier scanned the pickup |
 | `refused` | the carrier refused the parcel |
-| `clearer-copy` | the reviewer asked for a clearer copy and customer care recorded the reply |
-| `held` | the order desk named no lens blank lot |
+| `clearer-copy` | the reviewer asked for a clearer copy and the care agent recorded the reply |
+| `held` | the order clerk named no lens blank lot |
 | `rejected` | the site reported `completed: false` |
 | `expired` | a wait reached its deadline |
-| `cancelled` | a row was cancelled, or the shipping desk cancelled the shipment |
+| `cancelled` | a row was cancelled, or the shipping clerk cancelled the shipment |
 
 ## The handoff to a site
 
@@ -50,8 +50,8 @@ The workflow returns `{ orderId, status }`:
 cloud (Temporal)                              site (factory LAN)
 ────────────────                              ──────────────────
 eyeglassOrderRequest
-  conditional('production-<orderId>', {
-    role: 'production', files, data })   ──▶  POST /api/escalations/claim-by-facets
+  conditional('manufacturing-<orderId>', {
+    role: 'manufacturing', files, data })   ──▶  POST /api/escalations/claim-by-facets
                                               GET  /api/escalations/:id/files
                                               ... prints the frame, cuts the lenses, packs ...
   wakes with the outcome                 ◀──  POST /api/escalations/resolve-by-signal-key
@@ -60,12 +60,12 @@ eyeglassOrderRequest
 
 | Step | Call | Notes |
 |---|---|---|
-| Advertise | `conditional('production-<orderId>', …)` | One pending row per order, `metadata.orderId` as the facet |
+| Advertise | `conditional('manufacturing-<orderId>', …)` | One pending row per order, `metadata.orderId` as the facet |
 | Claim | `POST /api/escalations/claim-by-facets` | Atomic: one site holds each row |
 | Fetch | `GET /api/escalations/:id/files` | Signed links for `frame` (the print file) and `prescription` (the confirmed values as JSON) |
-| Report | `POST /api/escalations/resolve-by-signal-key` | `{ signalKey: 'production-<orderId>', resolverPayload }`; a repeat answers 409 |
+| Report | `POST /api/escalations/resolve-by-signal-key` | `{ signalKey: 'manufacturing-<orderId>', resolverPayload }`; a repeat answers 409 |
 
-The row's data is the production order: `orderId`, `frameStyle`, `lensMaterial`, `coating`, `lotNumber`, `prescription`, `signalKey`, and `assets` with a checksum and size for each file. The site reports `{ completed, site, binKey?, destination?, notes? }`. The production wait holds for `timeout` (default `7d`).
+The row's data is the manufacturing order: `orderId`, `frameStyle`, `lensMaterial`, `coating`, `lotNumber`, `prescription`, `signalKey`, and `assets` with a checksum and size for each file. The site reports `{ completed, site, binKey?, destination?, notes? }`. The manufacturing wait holds for `timeout` (default `7d`).
 
 ## Run it locally
 
@@ -93,23 +93,23 @@ LT_ADMIN_PASSWORD=... npm run seed:story
 
 | Order | Waits in | Why |
 |---|---|---|
-| `A-1042` | `prescription-review` | the scan was folded across the left axis, so the read scores 0.62 |
-| `A-1043` | `production` | read cleanly, blank in stock, ready for a site |
-| `A-1044` | `order-desk` | stock has no blank that covers it |
-| `A-1045` | `production` | moves to `carrier-pickup` when a site reports it |
+| `A-1042` | `prescription-reviewer` | the scan was folded across the left axis, so the read scores 0.62 |
+| `A-1043` | `manufacturing` | read cleanly, blank in stock, ready for a site |
+| `A-1044` | `order-clerk` | stock has no blank that covers it |
+| `A-1045` | `manufacturing` | moves to `shipping` when a site reports it |
 
-The script starts each order through the same API the dashboard uses and prints where each one waits. An order that already has rows stays as it is, so a second run starts nothing. With a site connected, the site claims `A-1043` and `A-1045`. Without one, `npm run seed:story -- --report-production` reports production for `A-1045` as a bot so it waits for the carrier.
+The script starts each order through the same API the dashboard uses and prints where each one waits. An order that already has rows stays as it is, so a second run starts nothing. With a site connected, the site claims `A-1043` and `A-1045`. Without one, `npm run seed:story -- --report-manufacturing` reports manufacturing for `A-1045` as a bot so it waits for the carrier.
 
 `LT_URL` (default `http://localhost:3600`) and `LT_ADMIN_USER` (default `superadmin`) point the script at another stack.
 
 ### Walk through it
 
-1. Open **Escalations** and pick the `prescription-review` queue. Claim `A-1042`: the form shows the parsed values, the left axis flagged, and the PDF. Confirm it and the order moves to `production`. Choose "Ask for a clearer copy" and it moves to `customer-care`.
-2. Pick the `order-desk` queue and open `A-1044`. Name a lot such as `LOT-4417` and the order moves to `production`.
-3. The `production` queue holds the orders a site will claim.
-4. Pick the `carrier-pickup` queue once a site has reported. Confirm the scan and the order completes as `shipped`. A pickup that waits past its deadline opens a row for the `shipping-desk`.
+1. Open **Escalations** and pick the `prescription-reviewer` queue. Claim `A-1042`: the form shows the parsed values, the left axis flagged, and the PDF. Confirm it and the order moves to `manufacturing`. Choose "Ask for a clearer copy" and it moves to `care-agent`.
+2. Pick the `order-clerk` queue and open `A-1044`. Name a lot such as `LOT-4417` and the order moves to `manufacturing`.
+3. The `manufacturing` queue holds the orders a site will claim.
+4. Pick the `shipping` queue once a site has reported. Confirm the scan and the order completes as `shipped`. A pickup that waits past its deadline opens a row for the `shipping-clerk`.
 
-Start any other order from the dashboard's Invoke page (`eyeglassOrderRequest`) or over the API. **Prescription copy** picks how the prescription reads: `clean` goes straight to production, while `folded`, `smudged`, `handwritten` and `faint` each score under 0.85 and open a review row with their own doubt. Left empty, the order id decides.
+Start any other order from the dashboard's Invoke page (`eyeglassOrderRequest`) or over the API. **Prescription copy** picks how the prescription reads: `clean` goes straight to manufacturing, while `folded`, `smudged`, `handwritten` and `faint` each score under 0.85 and open a review row with their own doubt. Left empty, the order id decides.
 
 ```bash
 TOKEN=$(curl -s localhost:3600/api/auth/login -H 'content-type: application/json' \
@@ -139,7 +139,7 @@ With `TEMPORAL_API_KEY` set, the provider and the worker connect over TLS with t
 
 ## Connect a site
 
-A site calls the cloud as the `site-1` bot, a member of the `production` role.
+A site calls the cloud as the `site-1` bot, a member of the `manufacturing` role.
 
 ```bash
 LT_URL=https://cloud.example.com LT_ADMIN_USER=superadmin LT_ADMIN_PASSWORD=... npm run site-key
@@ -166,7 +166,7 @@ src/
   activities/               order files, prescription parse, lens stock, carrier booking
   config/                   roles and their forms, worker registration, the workflow bot, demo people
   modules/                  config (env), constants and the story's fixtures
-  types/order.ts            the order, the production order and its outcome
+  types/order.ts            the order, the manufacturing order and its outcome
   services/bot-key.ts       bot accounts and keys
   services/order-api.ts     start an order, read its rows, close a wait
   services/handoff-smoke.ts one order from start to shipped, as a check
@@ -188,7 +188,7 @@ npm run test:integration   # against the running compose stack
 npm run typecheck
 ```
 
-The integration tests play the site's part over the public API: claim, signed files, the production report, the pickup scan, a repeated report, rejection and expiry. Run them with the site stack stopped, so the test is the only claimer.
+The integration tests play the site's part over the public API: claim, signed files, the manufacturing report, the pickup scan, a repeated report, rejection and expiry. Run them with the site stack stopped, so the test is the only claimer.
 
 ## Configuration
 
