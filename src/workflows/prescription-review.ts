@@ -30,7 +30,7 @@ export async function reviewPrescription(orderId: string, parse: PrescriptionPar
     role: ROLE.PRESCRIPTION_REVIEWER,
     type: ESCALATION_TYPE.PRESCRIPTION_REVIEW,
     priority: REVIEW_PRIORITY,
-    description: `Check the prescription for order ${orderId}`,
+    description: `${orderId} needs a prescription review`,
     metadata: { orderId, confidence },
     envelope: { formDefaults: { orderId, confidence, summary, ...values }, confidence: scores },
     files: [{ path: pdfPath, as: ASSET.PRESCRIPTION }],
@@ -41,11 +41,11 @@ export async function reviewPrescription(orderId: string, parse: PrescriptionPar
 
   if (review === false) return { confirmed: false, status: ORDER_STATUS.EXPIRED };
   if (review === null) {
-    await askForNewCopy(workflowId, orderId, `Withdrawn from review: ${orderId}`);
+    await askForNewCopy(workflowId, orderId, `${orderId} needs a new prescription copy: withdrawn from review`);
     return { confirmed: false, status: ORDER_STATUS.CANCELLED };
   }
   if (review.decision !== REVIEW_DECISION.APPROVE) {
-    await askForNewCopy(workflowId, orderId, `Ask for a clearer copy: ${orderId}`);
+    await askForNewCopy(workflowId, orderId, `${orderId} needs a clearer prescription`);
     return { confirmed: false, status: ORDER_STATUS.CLEARER_COPY };
   }
   const { right, left, pd } = review;

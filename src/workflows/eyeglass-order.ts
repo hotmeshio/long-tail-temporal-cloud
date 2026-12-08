@@ -57,7 +57,7 @@ export async function eyeglassOrder(input: EyeglassOrderInput): Promise<Eyeglass
     type: ESCALATION_TYPE.MANUFACTURING,
     subtype: ESCALATION_SUBTYPE.AWAITING_MANUFACTURER,
     signalKey: key,
-    description: `Make ${frameStyle} glasses for order ${orderId}`,
+    description: `${orderId} needs manufacturing (${frameStyle})`,
     metadata: { orderId, frameStyle, lotNumber, confidence: parse.confidence, reviewed },
     data: { ...order },
     files: [
@@ -82,7 +82,7 @@ async function pickLensBlank(orderId: string, lensMaterial: string, coating: str
   const answer = await conditional<{ lotNumber: string; note?: string }>(blankKey(orderId), {
     role: ROLE.ORDER_CLERK,
     type: ESCALATION_TYPE.MISSING_BLANK,
-    description: `Order ${orderId} has no ${lensMaterial} blank in stock that covers its prescription`,
+    description: `${orderId} needs a ${lensMaterial} blank`,
     metadata: { orderId, lensMaterial },
     timeout: WAIT_TIMEOUT.ORDER_DESK,
   });

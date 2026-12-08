@@ -24,7 +24,7 @@ describe('reviewPrescription', () => {
     });
     expect(wait.envelope.formDefaults).toMatchObject({ orderId: SAMPLE_ORDER_ID, summary: PARSE.summary, pd: PARSE.values.pd, left: PARSE.values.left });
     expect(wait.envelope.confidence).toBe(PARSE.scores);
-    expect(wait.description).toBe(`Check the prescription for order ${SAMPLE_ORDER_ID}`);
+    expect(wait.description).toBe(`${SAMPLE_ORDER_ID} needs a prescription review`);
   });
 
   it('returns the values the reviewer confirmed and who confirmed them', async () => {
