@@ -11,8 +11,8 @@ const ROW_PATH = 'GET /api/escalations/by-workflow/order-S-1';
 const INVOKE_PATH = 'POST /api/workflows/eyeglassOrderRequest/invoke';
 
 const shipped = { state: 'completed', result: { data: { orderId: 'S-1', status: 'shipped' } } };
-const production = { id: 'e1', status: 'pending', role: ROLE.PRODUCTION };
-const pickup = { id: 'e2', status: 'pending', role: ROLE.CARRIER_PICKUP };
+const manufacturing = { id: 'e1', status: 'pending', role: ROLE.MANUFACTURING };
+const pickup = { id: 'e2', status: 'pending', role: ROLE.SHIPPING };
 
 function routes(overrides: Parameters<typeof stubFetch>[0] = {}) {
   return {
@@ -22,7 +22,7 @@ function routes(overrides: Parameters<typeof stubFetch>[0] = {}) {
     'POST /api/bot-accounts/bot-1/api-keys': { body: { id: 'k1', rawKey: 'lt_bot_smoke' } },
     'GET /api/bot-accounts/bot-1/api-keys': { body: [{ id: 'k1' }] },
     [INVOKE_PATH]: { body: { workflowId: 'order-S-1' } },
-    [ROW_PATH]: [{ body: { escalations: [production] } }, { body: { escalations: [{ ...production, status: 'resolved' }, pickup] } }],
+    [ROW_PATH]: [{ body: { escalations: [manufacturing] } }, { body: { escalations: [{ ...manufacturing, status: 'resolved' }, pickup] } }],
     'POST /api/escalations/resolve-by-signal-key': { body: {} },
     [RESULT_PATH]: { body: shipped },
     ...overrides,
@@ -40,29 +40,29 @@ describe('runHandoffSmoke', () => {
     expect(invoke?.body).toMatchObject({ workflowId: 'order-S-1', data: { orderId: 'S-1' } });
   });
 
-  it('reports production by the order key with the bot key', async () => {
+  it('reports manufacturing by the order key with the bot key', async () => {
     const { calls } = stubFetch(routes());
     await runHandoffSmoke(URL_BASE, ADMIN, FAST);
     const [reported] = resolves(calls);
     expect(reported.authorization).toBe('Bearer lt_bot_smoke');
-    expect(reported.body).toEqual({ signalKey: 'production-S-1', resolverPayload: SMOKE_OUTCOME });
+    expect(reported.body).toEqual({ signalKey: 'manufacturing-S-1', resolverPayload: SMOKE_OUTCOME });
   });
 
-  it('scans the pickup after production', async () => {
+  it('scans the pickup after manufacturing', async () => {
     const { calls } = stubFetch(routes());
     await runHandoffSmoke(URL_BASE, ADMIN, FAST);
     expect(resolves(calls)).toHaveLength(2);
-    expect(resolves(calls)[1].body).toMatchObject({ signalKey: 'carrier-pickup-S-1', resolverPayload: { carrierStatus: CARRIER_STATUS.PICKED_UP } });
+    expect(resolves(calls)[1].body).toMatchObject({ signalKey: 'shipping-S-1', resolverPayload: { carrierStatus: CARRIER_STATUS.PICKED_UP } });
   });
 
   it('holds the roles of both rows it closes', () => {
-    expect(SMOKE_BOT.roles.map((r) => r.role)).toEqual([ROLE.PRODUCTION, ROLE.CARRIER_PICKUP]);
+    expect(SMOKE_BOT.roles.map((r) => r.role)).toEqual([ROLE.MANUFACTURING, ROLE.SHIPPING]);
     expect(SMOKE_OUTCOME.completed).toBe(true);
   });
 
   it('waits for each row and for the result', async () => {
     const { calls } = stubFetch(routes({
-      [ROW_PATH]: [{ body: { escalations: [] } }, { body: { escalations: [production] } }, { body: { escalations: [pickup] } }],
+      [ROW_PATH]: [{ body: { escalations: [] } }, { body: { escalations: [manufacturing] } }, { body: { escalations: [pickup] } }],
       [RESULT_PATH]: [{ body: { state: 'running' } }, { body: shipped }],
     }));
     await runHandoffSmoke(URL_BASE, ADMIN, FAST);
@@ -82,9 +82,9 @@ describe('runHandoffSmoke', () => {
     await expect(runHandoffSmoke(URL_BASE, ADMIN, FAST)).rejects.toThrow('order S-1 ended as rejected, expected shipped');
   });
 
-  it('times out when the order never reaches the production queue', async () => {
+  it('times out when the order never reaches the manufacturing queue', async () => {
     const { calls } = stubFetch(routes({ [ROW_PATH]: { body: { escalations: [] } } }));
-    await expect(runHandoffSmoke(URL_BASE, ADMIN, { ...FAST, timeoutMs: 10 })).rejects.toThrow(/timed out after 10ms.*production queue/);
+    await expect(runHandoffSmoke(URL_BASE, ADMIN, { ...FAST, timeoutMs: 10 })).rejects.toThrow(/timed out after 10ms.*manufacturing queue/);
     expect(resolves(calls)).toHaveLength(0);
   });
 

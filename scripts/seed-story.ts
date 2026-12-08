@@ -3,7 +3,7 @@
 //
 //   LT_URL=https://cloud.example.com LT_ADMIN_USER=superadmin LT_ADMIN_PASSWORD=... npm run seed:story
 //
-// With --report-production a bot reports production for the last order, so it
+// With --report-manufacturing a bot reports manufacturing for the last order, so it
 // waits for the carrier without a site running.
 try { require('dotenv/config'); } catch { /* env comes from the shell */ }
 
@@ -11,7 +11,7 @@ import { envRequired, envStr } from '../src/modules/config';
 import { STORY_ORDER_IDS } from '../src/modules/order-fixtures';
 import { seedStory } from '../src/services/story-seed';
 
-const REPORT_PRODUCTION_FLAG = '--report-production';
+const REPORT_PRODUCTION_FLAG = '--report-manufacturing';
 
 async function main(): Promise<void> {
   const url = envStr(process.env, 'LT_URL', `http://localhost:${envStr(process.env, 'APP_PORT', '3600')}`).replace(/\/+$/, '');
@@ -19,7 +19,7 @@ async function main(): Promise<void> {
   const story = await seedStory(
     url,
     { username: envStr(process.env, 'LT_ADMIN_USER', 'superadmin'), password: envRequired(process.env, 'LT_ADMIN_PASSWORD') },
-    { reportProduction: process.argv.includes(REPORT_PRODUCTION_FLAG) ? [lastOrder] : [] },
+    { reportManufacturing: process.argv.includes(REPORT_PRODUCTION_FLAG) ? [lastOrder] : [] },
   );
   for (const order of story) {
     console.log(`order ${order.orderId}: ${order.started ? 'started' : 'already there'}, waiting in ${order.waitingIn}`);

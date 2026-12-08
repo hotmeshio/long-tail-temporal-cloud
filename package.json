@@ -1,8 +1,8 @@
 {
   "name": "long-tail-temporal-cloud",
-  "version": "0.2.7",
+  "version": "0.3.0",
   "private": true,
-  "description": "Long Tail on Temporal Cloud: the Acme Eyeglass order, from prescription review through production at a factory site to the carrier pickup.",
+  "description": "Long Tail on Temporal Cloud: the Acme Eyeglass order, from prescription review through manufacturing at a factory site to the carrier pickup.",
   "license": "MIT",
   "main": "build/index.js",
   "engines": {

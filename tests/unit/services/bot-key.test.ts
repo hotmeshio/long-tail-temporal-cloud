@@ -4,7 +4,7 @@ import { stubFetch } from '../../helpers/fetch-stub';
 
 const URL_BASE = 'http://lt.test';
 const ADMIN = { username: 'superadmin', password: 'pw' };
-const BOT = { name: 'site-1', roles: [{ role: 'production', type: 'member' }] };
+const BOT = { name: 'site-1', roles: [{ role: 'manufacturing', type: 'member' }] };
 const FAST = { attempts: 3, delayMs: 1 };
 
 afterEach(() => vi.unstubAllGlobals());

@@ -4,16 +4,16 @@ import { conditional, type LTEnvelope } from '@hotmeshio/long-tail-temporal/work
 import type * as activities from '../activities';
 import {
   ASSET, CONFIDENCE_THRESHOLD, ESCALATION_SUBTYPE, ESCALATION_TYPE, ORDER_DEFAULTS, ORDER_FILE, ORDER_STATUS, ROLE,
-  WAIT_TIMEOUT, blankKey, productionKey,
+  WAIT_TIMEOUT, blankKey, manufacturingKey,
 } from '../modules/constants';
-import type { EyeglassOrderInput, EyeglassOrderResult, ProductionOrder, ProductionOutcome } from '../types/order';
+import type { EyeglassOrderInput, EyeglassOrderResult, ManufacturingOrder, ManufacturingOutcome } from '../types/order';
 import { reviewPrescription, type ReviewOutcome } from './prescription-review';
 import { shipOrder } from './ship-order';
 
 const { stageOrderFiles, parsePrescription, savePrescription, findLensBlank, bookCarrier } =
   proxyActivities<typeof activities>({ startToCloseTimeout: '1 minute' });
 
-/** One eyeglass order: read the prescription, pick a lens blank, hand production to a site, then ship. */
+/** One eyeglass order: read the prescription, pick a lens blank, hand manufacturing to a site, then ship. */
 export async function eyeglassOrder(input: EyeglassOrderInput): Promise<EyeglassOrderResult> {
   const {
     orderId,
@@ -22,7 +22,7 @@ export async function eyeglassOrder(input: EyeglassOrderInput): Promise<Eyeglass
     coating = ORDER_DEFAULTS.COATING,
     carrier = ORDER_DEFAULTS.CARRIER,
     prescriptionQuality,
-    timeout = WAIT_TIMEOUT.PRODUCTION,
+    timeout = WAIT_TIMEOUT.MANUFACTURING,
   } = input;
 
   // 1. Stage the prescription PDF and the frame print file
@@ -38,13 +38,13 @@ export async function eyeglassOrder(input: EyeglassOrderInput): Promise<Eyeglass
   const { prescription, reviewedBy } = review;
   const saved = await savePrescription({ orderId, prescription, reviewedBy });
 
-  // 3. Pick a lens blank; the order desk names one when stock has none
+  // 3. Pick a lens blank; the order clerk names one when stock has none
   const lotNumber = await pickLensBlank(orderId, lensMaterial, coating);
   if (!lotNumber) return { orderId, status: ORDER_STATUS.HELD };
 
-  // 4. Advertise production and wait for a site to report back
-  const key = productionKey(orderId);
-  const order: ProductionOrder = {
+  // 4. Advertise manufacturing and wait for a site to report back
+  const key = manufacturingKey(orderId);
+  const order: ManufacturingOrder = {
     orderId, frameStyle, lensMaterial, coating, lotNumber, prescription,
     signalKey: key,
     assets: [
@@ -52,10 +52,10 @@ export async function eyeglassOrder(input: EyeglassOrderInput): Promise<Eyeglass
       { as: ASSET.PRESCRIPTION, sha256: saved.sha256, size: saved.size },
     ],
   };
-  const outcome = await conditional<ProductionOutcome>(key, {
-    role: ROLE.PRODUCTION,
-    type: ESCALATION_TYPE.PRODUCTION,
-    subtype: ESCALATION_SUBTYPE.AWAITING_SITE,
+  const outcome = await conditional<ManufacturingOutcome>(key, {
+    role: ROLE.MANUFACTURING,
+    type: ESCALATION_TYPE.MANUFACTURING,
+    subtype: ESCALATION_SUBTYPE.AWAITING_MANUFACTURER,
     signalKey: key,
     description: `Make ${frameStyle} glasses for order ${orderId}`,
     metadata: { orderId, frameStyle, lotNumber, confidence: parse.confidence, reviewed },
@@ -80,7 +80,7 @@ async function pickLensBlank(orderId: string, lensMaterial: string, coating: str
   if (blank) return blank.lotNumber;
 
   const answer = await conditional<{ lotNumber: string; note?: string }>(blankKey(orderId), {
-    role: ROLE.ORDER_DESK,
+    role: ROLE.ORDER_CLERK,
     type: ESCALATION_TYPE.MISSING_BLANK,
     description: `Order ${orderId} has no ${lensMaterial} blank in stock that covers its prescription`,
     metadata: { orderId, lensMaterial },

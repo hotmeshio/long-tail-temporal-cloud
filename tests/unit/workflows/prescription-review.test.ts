@@ -19,7 +19,7 @@ describe('reviewPrescription', () => {
     const [key, wait] = conditional.mock.calls[0];
     expect(key).toBe('review-order-A-1042');
     expect(wait).toMatchObject({
-      role: ROLE.PRESCRIPTION_REVIEW, metadata: { orderId: SAMPLE_ORDER_ID, confidence: PARSE.confidence },
+      role: ROLE.PRESCRIPTION_REVIEWER, metadata: { orderId: SAMPLE_ORDER_ID, confidence: PARSE.confidence },
       files: [{ path: PDF, as: ASSET.PRESCRIPTION }], schemaVersion: REVIEW_SCHEMA_VERSION, withResolution: true,
     });
     expect(wait.envelope.formDefaults).toMatchObject({ orderId: SAMPLE_ORDER_ID, summary: PARSE.summary, pd: PARSE.values.pd, left: PARSE.values.left });
@@ -41,20 +41,20 @@ describe('reviewPrescription', () => {
     expect(await review()).toMatchObject({ confirmed: true, reviewedBy: undefined });
   });
 
-  it('sends a rejected read to customer care, then ends as clearer-copy', async () => {
+  it('sends a rejected read to the care agent, then ends as clearer-copy', async () => {
     conditional
       .mockResolvedValueOnce({ decision: REVIEW_DECISION.REJECT, ...SAMPLE_PRESCRIPTION, reason: 'left axis folded' })
       .mockResolvedValueOnce({ reply: 'sending a new photo' });
     expect(await review()).toEqual({ confirmed: false, status: ORDER_STATUS.CLEARER_COPY });
     const [key, wait] = conditional.mock.calls[1];
     expect(key).toBe('copy-order-A-1042');
-    expect(wait).toMatchObject({ role: ROLE.CUSTOMER_CARE, metadata: { orderId: SAMPLE_ORDER_ID }, envelope: { formDefaults: { orderId: SAMPLE_ORDER_ID } } });
+    expect(wait).toMatchObject({ role: ROLE.CARE_AGENT, metadata: { orderId: SAMPLE_ORDER_ID }, envelope: { formDefaults: { orderId: SAMPLE_ORDER_ID } } });
   });
 
-  it('sends a withdrawn review to customer care, then ends as cancelled', async () => {
+  it('sends a withdrawn review to the care agent, then ends as cancelled', async () => {
     conditional.mockResolvedValueOnce(null).mockResolvedValueOnce({ reply: 'ok' });
     expect(await review()).toEqual({ confirmed: false, status: ORDER_STATUS.CANCELLED });
-    expect(conditional.mock.calls[1][1].role).toBe(ROLE.CUSTOMER_CARE);
+    expect(conditional.mock.calls[1][1].role).toBe(ROLE.CARE_AGENT);
   });
 
   it('ends as expired when no one reviews in time', async () => {

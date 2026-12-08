@@ -30,7 +30,7 @@ export async function signInAdmin(): Promise<Caller> {
 
 /** The site's bot, with a fresh key, as a factory site would hold it. */
 export async function signInSite(): Promise<{ api: Caller; botId: string }> {
-  const { botId, apiKey } = await issueBotKey(STACK_URL, ADMIN, { name: BOT.SITE, roles: [{ role: ROLE.PRODUCTION, type: ROLE_TYPE.MEMBER }, { role: ROLE.CARRIER_PICKUP, type: ROLE_TYPE.MEMBER }] });
+  const { botId, apiKey } = await issueBotKey(STACK_URL, ADMIN, { name: BOT.SITE, roles: [{ role: ROLE.MANUFACTURING, type: ROLE_TYPE.MEMBER }, { role: ROLE.SHIPPING, type: ROLE_TYPE.MEMBER }] });
   return { api: callerFor(apiKey), botId };
 }
 
@@ -56,14 +56,14 @@ export async function pendingRow(admin: Caller, workflowId: string, role: string
   });
 }
 
-/** Start an order and return its workflow id and the pending production row. */
+/** Start an order and return its workflow id and the pending manufacturing row. */
 export async function startOrder(admin: Caller, orderId: string, extra: Record<string, unknown> = {}) {
   const workflowId = workflowIdFor(orderId);
   const started = await admin('POST', `/api/workflows/${WORKFLOW.EYEGLASS_ORDER_REQUEST}/invoke`, {
     workflowId, data: { orderId, ...extra },
   });
   if (started.status !== 200) throw new Error(`invoke failed: ${started.status} ${JSON.stringify(started.data)}`);
-  return { workflowId, escalation: await pendingRow(admin, workflowId, ROLE.PRODUCTION) };
+  return { workflowId, escalation: await pendingRow(admin, workflowId, ROLE.MANUFACTURING) };
 }
 
 export async function workflowResult(admin: Caller, workflowId: string) {

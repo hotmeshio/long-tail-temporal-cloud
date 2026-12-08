@@ -11,7 +11,7 @@ beforeEach(() => {
 
 describe('DEMO_PEOPLE', () => {
   it('has one member for each role a person works', () => {
-    expect(DEMO_PEOPLE.map((p) => p.role).sort()).toEqual(Object.values(ROLE).filter((r) => r !== ROLE.PRODUCTION).sort());
+    expect(DEMO_PEOPLE.map((p) => p.role).sort()).toEqual(Object.values(ROLE).filter((r) => r !== ROLE.MANUFACTURING).sort());
     expect(new Set(DEMO_PEOPLE.map((p) => p.externalId)).size).toBe(DEMO_PEOPLE.length);
   });
 });
@@ -21,7 +21,7 @@ describe('seedDemoPeople', () => {
     expect(await seedDemoPeople('pw')).toEqual({ created: DEMO_PEOPLE.length, existing: 0 });
     expect(createUser).toHaveBeenCalledWith({
       external_id: 'riley', display_name: 'Riley Chen', password: 'pw',
-      roles: [{ role: ROLE.PRESCRIPTION_REVIEW, type: ROLE_TYPE.MEMBER }],
+      roles: [{ role: ROLE.PRESCRIPTION_REVIEWER, type: ROLE_TYPE.MEMBER }],
     });
   });
 

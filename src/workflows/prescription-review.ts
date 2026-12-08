@@ -27,7 +27,7 @@ export async function reviewPrescription(orderId: string, parse: PrescriptionPar
   const { confidence, summary, values, scores } = parse;
 
   const review = await conditional<ReviewAnswer>(reviewKey(workflowId), {
-    role: ROLE.PRESCRIPTION_REVIEW,
+    role: ROLE.PRESCRIPTION_REVIEWER,
     type: ESCALATION_TYPE.PRESCRIPTION_REVIEW,
     priority: REVIEW_PRIORITY,
     description: `Check the prescription for order ${orderId}`,
@@ -52,10 +52,10 @@ export async function reviewPrescription(orderId: string, parse: PrescriptionPar
   return { confirmed: true, prescription: { right, left, pd }, reviewedBy: review.$resolution?.resolvedBy };
 }
 
-/** Customer care asks the customer for a new copy and records the reply. */
+/** The care agent asks the customer for a new copy and records the reply. */
 async function askForNewCopy(workflowId: string, orderId: string, description: string): Promise<void> {
   await conditional<{ reply: string }>(newCopyKey(workflowId), {
-    role: ROLE.CUSTOMER_CARE,
+    role: ROLE.CARE_AGENT,
     type: ESCALATION_TYPE.NEW_COPY,
     description,
     metadata: { orderId },

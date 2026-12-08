@@ -34,8 +34,8 @@ describe('order api', () => {
   });
 
   it('lists the rows an order has opened', async () => {
-    stubFetch({ [ROWS]: [{ body: { escalations: [row(ROLE.PRODUCTION)] } }, { body: {} }] });
-    expect(await listWaits(URL_BASE, 'jwt', 'A-1')).toEqual([row(ROLE.PRODUCTION)]);
+    stubFetch({ [ROWS]: [{ body: { escalations: [row(ROLE.MANUFACTURING)] } }, { body: {} }] });
+    expect(await listWaits(URL_BASE, 'jwt', 'A-1')).toEqual([row(ROLE.MANUFACTURING)]);
     expect(await listWaits(URL_BASE, 'jwt', 'A-1')).toEqual([]);
   });
 
@@ -43,29 +43,29 @@ describe('order api', () => {
     const { calls } = stubFetch({
       [ROWS]: [
         { body: { escalations: [] } },
-        { body: { escalations: [row(ROLE.PRODUCTION, 'resolved')] } },
-        { body: { escalations: [row(ROLE.PRODUCTION, 'resolved'), row(ROLE.CARRIER_PICKUP)] } },
+        { body: { escalations: [row(ROLE.MANUFACTURING, 'resolved')] } },
+        { body: { escalations: [row(ROLE.MANUFACTURING, 'resolved'), row(ROLE.SHIPPING)] } },
       ],
     });
-    expect(await awaitPendingWait(URL_BASE, 'jwt', 'A-1', FAST, ROLE.CARRIER_PICKUP)).toEqual(row(ROLE.CARRIER_PICKUP));
+    expect(await awaitPendingWait(URL_BASE, 'jwt', 'A-1', FAST, ROLE.SHIPPING)).toEqual(row(ROLE.SHIPPING));
     expect(calls).toHaveLength(3);
   });
 
   it('takes any pending row when no role is named', async () => {
-    stubFetch({ [ROWS]: { body: { escalations: [row(ROLE.PRESCRIPTION_REVIEW)] } } });
-    expect((await awaitPendingWait(URL_BASE, 'jwt', 'A-1', FAST)).role).toBe(ROLE.PRESCRIPTION_REVIEW);
+    stubFetch({ [ROWS]: { body: { escalations: [row(ROLE.PRESCRIPTION_REVIEWER)] } } });
+    expect((await awaitPendingWait(URL_BASE, 'jwt', 'A-1', FAST)).role).toBe(ROLE.PRESCRIPTION_REVIEWER);
   });
 
   it('times out naming the order and the queue', async () => {
-    stubFetch({ [ROWS]: { body: { escalations: [row(ROLE.PRODUCTION)] } } });
-    await expect(awaitPendingWait(URL_BASE, 'jwt', 'A-1', { timeoutMs: 5, pollMs: 1 }, ROLE.CARRIER_PICKUP))
-      .rejects.toThrow('timed out after 5ms waiting for order A-1 to reach the carrier-pickup queue');
+    stubFetch({ [ROWS]: { body: { escalations: [row(ROLE.MANUFACTURING)] } } });
+    await expect(awaitPendingWait(URL_BASE, 'jwt', 'A-1', { timeoutMs: 5, pollMs: 1 }, ROLE.SHIPPING))
+      .rejects.toThrow('timed out after 5ms waiting for order A-1 to reach the shipping queue');
   });
 
   it('closes a wait by its signal key as the caller', async () => {
     const { calls } = stubFetch({ 'POST /api/escalations/resolve-by-signal-key': { body: {} } });
-    await resolveWait(URL_BASE, 'lt_bot_1', 'production-A-1', { completed: true });
-    expect(calls[0]).toMatchObject({ authorization: 'Bearer lt_bot_1', body: { signalKey: 'production-A-1', resolverPayload: { completed: true } } });
+    await resolveWait(URL_BASE, 'lt_bot_1', 'manufacturing-A-1', { completed: true });
+    expect(calls[0]).toMatchObject({ authorization: 'Bearer lt_bot_1', body: { signalKey: 'manufacturing-A-1', resolverPayload: { completed: true } } });
   });
 
   it('surfaces a repeated resolve as a typed error', async () => {

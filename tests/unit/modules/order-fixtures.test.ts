@@ -38,7 +38,7 @@ describe('order fixtures', () => {
     expect({ ...values, left: { ...values.left, axis: 15 } }).toEqual(SAMPLE_PRESCRIPTION);
   });
 
-  it('stocks the default lens and holds one story order for the order desk', () => {
+  it('stocks the default lens and holds one story order for the order clerk', () => {
     expect(LENS_STOCK.some((b) => b.lensMaterial === ORDER_DEFAULTS.LENS_MATERIAL && b.coating === ORDER_DEFAULTS.COATING)).toBe(true);
     expect(new Set(LENS_STOCK.map((b) => b.lotNumber)).size).toBe(LENS_STOCK.length);
     expect(ORDERS_WITHOUT_BLANK).toEqual(['A-1044']);

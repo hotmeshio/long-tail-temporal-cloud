@@ -27,21 +27,21 @@ beforeEach(() => {
 });
 
 describe('eyeglassOrder', () => {
-  it('ships a clearly read order after production and the pickup scan', async () => {
+  it('ships a clearly read order after manufacturing and the pickup scan', async () => {
     conditional.mockResolvedValueOnce(OUTCOME).mockResolvedValueOnce(SCAN);
     expect(await eyeglassOrder({ orderId: 'A-1' })).toEqual({ orderId: 'A-1', status: ORDER_STATUS.SHIPPED });
-    expect(waitsIn()).toEqual([ROLE.PRODUCTION, ROLE.CARRIER_PICKUP]);
+    expect(waitsIn()).toEqual([ROLE.MANUFACTURING, ROLE.SHIPPING]);
     expect(acts.savePrescription).toHaveBeenCalledWith({ orderId: 'A-1', prescription: CLEAR_PARSE.values, reviewedBy: undefined });
   });
 
-  it('advertises production under the order key with the files a site reads', async () => {
+  it('advertises manufacturing under the order key with the files a site reads', async () => {
     conditional.mockResolvedValueOnce(OUTCOME).mockResolvedValueOnce(SCAN);
     await eyeglassOrder({ orderId: 'A-1' });
     const [key, wait] = conditional.mock.calls[0];
-    expect(key).toBe('production-A-1');
-    expect(wait).toMatchObject({ signalKey: 'production-A-1', timeout: WAIT_TIMEOUT.PRODUCTION, metadata: { orderId: 'A-1', lotNumber: 'LOT-4417', confidence: CLEAR_PARSE.confidence, reviewed: false } });
+    expect(key).toBe('manufacturing-A-1');
+    expect(wait).toMatchObject({ signalKey: 'manufacturing-A-1', timeout: WAIT_TIMEOUT.MANUFACTURING, metadata: { orderId: 'A-1', lotNumber: 'LOT-4417', confidence: CLEAR_PARSE.confidence, reviewed: false } });
     expect(wait.data).toMatchObject({
-      orderId: 'A-1', frameStyle: ORDER_DEFAULTS.FRAME_STYLE, lotNumber: 'LOT-4417', signalKey: 'production-A-1', prescription: CLEAR_PARSE.values,
+      orderId: 'A-1', frameStyle: ORDER_DEFAULTS.FRAME_STYLE, lotNumber: 'LOT-4417', signalKey: 'manufacturing-A-1', prescription: CLEAR_PARSE.values,
     });
     expect(wait.data.assets.map((a: { as: string }) => a.as)).toEqual([ASSET.FRAME, ASSET.PRESCRIPTION]);
     expect(wait.files.map((f: { as: string; path: string }) => [f.as, f.path])).toEqual([
@@ -65,7 +65,7 @@ describe('eyeglassOrder', () => {
       .mockResolvedValueOnce({ decision: REVIEW_DECISION.APPROVE, ...corrected, $resolution: { escalationId: 'e1', resolvedBy: 'user-9' } })
       .mockResolvedValueOnce(OUTCOME).mockResolvedValueOnce(SCAN);
     expect((await eyeglassOrder({ orderId: 'A-1' })).status).toBe(ORDER_STATUS.SHIPPED);
-    expect(waitsIn()).toEqual([ROLE.PRESCRIPTION_REVIEW, ROLE.PRODUCTION, ROLE.CARRIER_PICKUP]);
+    expect(waitsIn()).toEqual([ROLE.PRESCRIPTION_REVIEWER, ROLE.MANUFACTURING, ROLE.SHIPPING]);
     expect(acts.savePrescription).toHaveBeenCalledWith({ orderId: 'A-1', prescription: corrected, reviewedBy: 'user-9' });
     expect(conditional.mock.calls[1][1].metadata).toMatchObject({ confidence: PARSE_BY_ORDER[SAMPLE_ORDER_ID].confidence, reviewed: true });
   });
@@ -76,23 +76,23 @@ describe('eyeglassOrder', () => {
     expect(acts.parsePrescription).toHaveBeenCalledWith({ orderId: 'A-1', quality: PRESCRIPTION_QUALITY.SMUDGED });
   });
 
-  it('ends without production when review does not confirm', async () => {
+  it('ends without manufacturing when review does not confirm', async () => {
     acts.parsePrescription.mockResolvedValue(PARSE_BY_ORDER[SAMPLE_ORDER_ID]);
     conditional.mockResolvedValueOnce(false);
     expect(await eyeglassOrder({ orderId: 'A-1' })).toEqual({ orderId: 'A-1', status: ORDER_STATUS.EXPIRED });
     expect(acts.savePrescription).not.toHaveBeenCalled();
   });
 
-  it('asks the order desk for a lot when stock has none', async () => {
+  it('asks the order clerk for a lot when stock has none', async () => {
     acts.findLensBlank.mockResolvedValue(null);
     conditional.mockResolvedValueOnce({ lotNumber: 'LOT-9' }).mockResolvedValueOnce(OUTCOME).mockResolvedValueOnce(SCAN);
     await eyeglassOrder({ orderId: 'A-1' });
     expect(conditional.mock.calls[0][0]).toBe('blank-A-1');
-    expect(waitsIn()).toEqual([ROLE.ORDER_DESK, ROLE.PRODUCTION, ROLE.CARRIER_PICKUP]);
+    expect(waitsIn()).toEqual([ROLE.ORDER_CLERK, ROLE.MANUFACTURING, ROLE.SHIPPING]);
     expect(conditional.mock.calls[1][1].data.lotNumber).toBe('LOT-9');
   });
 
-  it.each([[false], [null]])('holds the order when the order desk answers %s', async (answer) => {
+  it.each([[false], [null]])('holds the order when the order clerk answers %s', async (answer) => {
     acts.findLensBlank.mockResolvedValue(null);
     conditional.mockResolvedValueOnce(answer);
     expect((await eyeglassOrder({ orderId: 'A-1' })).status).toBe(ORDER_STATUS.HELD);
@@ -101,7 +101,7 @@ describe('eyeglassOrder', () => {
 
   it.each([
     [false, ORDER_STATUS.EXPIRED], [null, ORDER_STATUS.CANCELLED], [{ completed: false, site: 'site-1' }, ORDER_STATUS.REJECTED],
-  ])('ends as the production answer %j says', async (answer, status) => {
+  ])('ends as the manufacturing answer %j says', async (answer, status) => {
     conditional.mockResolvedValueOnce(answer);
     expect((await eyeglassOrder({ orderId: 'A-1' })).status).toBe(status);
     expect(acts.bookCarrier).not.toHaveBeenCalled();

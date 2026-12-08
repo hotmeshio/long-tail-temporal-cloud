@@ -18,14 +18,14 @@ export interface ChaseAnswer {
   note?: string;
 }
 
-/** Wait for the carrier's pickup scan. An overdue pickup goes to the shipping desk, and a rebooked one waits again. */
+/** Wait for the carrier's pickup scan. An overdue pickup goes to the shipping clerk, and a rebooked one waits again. */
 export async function shipOrder(booking: Booking): Promise<OrderStatus> {
   const { orderId, carrier, bookingRef } = booking;
 
   for (let round = 1; round <= MAX_PICKUP_ROUNDS; round++) {
     const key = pickupKey(orderId, round);
     const pickup = await conditional<PickupScan>(key, {
-      role: ROLE.CARRIER_PICKUP,
+      role: ROLE.SHIPPING,
       type: ESCALATION_TYPE.SHIPPING,
       subtype: ESCALATION_SUBTYPE.AWAITING_PICKUP,
       description: `Waiting for ${carrier} to pick up ${orderId}`,
@@ -44,10 +44,10 @@ export async function shipOrder(booking: Booking): Promise<OrderStatus> {
   return ORDER_STATUS.EXPIRED;
 }
 
-/** The shipping desk calls the carrier, then rebooks or cancels. */
+/** The shipping clerk calls the carrier, then rebooks or cancels. */
 export async function chaseCarrier(orderId: string): Promise<ChaseAnswer | false | null> {
   return conditional<ChaseAnswer>(chaseKey(orderId), {
-    role: ROLE.SHIPPING_DESK,
+    role: ROLE.SHIPPING_CLERK,
     type: ESCALATION_TYPE.SHIPPING,
     priority: CHASE_PRIORITY,
     description: `No pickup for ${orderId} after ${CHASE_AFTER}. Call the carrier, then rebook or cancel.`,

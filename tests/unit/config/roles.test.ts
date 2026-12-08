@@ -27,7 +27,7 @@ describe('roles', () => {
   });
 
   it('shows the reviewer each parsed field bound to the answer the workflow reads', () => {
-    const form = formOf(ROLE.PRESCRIPTION_REVIEW);
+    const form = formOf(ROLE.PRESCRIPTION_REVIEWER);
     expect(form.required).toEqual(['decision', 'reason']);
     expect(form['x-lt-confidence']).toMatchObject({ facets: true });
     expect(form['x-lt-layout']).toBe('split');
@@ -39,7 +39,7 @@ describe('roles', () => {
   });
 
   it('pairs each eye value left beside right, then the PD, the decision and the notes', () => {
-    const form = formOf(ROLE.PRESCRIPTION_REVIEW);
+    const form = formOf(ROLE.PRESCRIPTION_REVIEWER);
     const eyes = ['leftSphere', 'rightSphere', 'leftCylinder', 'rightCylinder', 'leftAxis', 'rightAxis', 'leftAdd', 'rightAdd'];
     const order = form['x-lt-order'] as string[];
     expect(order.slice(order.indexOf('leftSphere'), order.indexOf('leftSphere') + eyes.length)).toEqual(eyes);
@@ -49,37 +49,37 @@ describe('roles', () => {
     expect(form['x-lt-layout']).toBe('split');
   });
 
-  it('enforces the review and order desk forms', () => {
-    expect(roleOf(ROLE.PRESCRIPTION_REVIEW).enforce_schema).toBe(true);
-    expect(roleOf(ROLE.ORDER_DESK).enforce_schema).toBe(true);
-    expect(formOf(ROLE.ORDER_DESK).required).toEqual(['lotNumber']);
+  it('enforces the review and order clerk forms', () => {
+    expect(roleOf(ROLE.PRESCRIPTION_REVIEWER).enforce_schema).toBe(true);
+    expect(roleOf(ROLE.ORDER_CLERK).enforce_schema).toBe(true);
+    expect(formOf(ROLE.ORDER_CLERK).required).toEqual(['lotNumber']);
   });
 
-  it('asks a site for what the production outcome carries', () => {
-    const form = formOf(ROLE.PRODUCTION);
+  it('asks a site for what the manufacturing outcome carries', () => {
+    const form = formOf(ROLE.MANUFACTURING);
     expect(form.required).toEqual(['completed', 'site']);
     expect(Object.keys(form.properties)).toEqual(['completed', 'site', 'binKey', 'destination', 'notes']);
   });
 
-  it('offers the carrier and shipping desk the answers the workflow branches on', () => {
-    expect(optionsOf(formOf(ROLE.CARRIER_PICKUP).properties.carrierStatus)).toEqual(Object.values(CARRIER_STATUS));
-    expect(optionsOf(formOf(ROLE.SHIPPING_DESK).properties.outcome)).toEqual(Object.values(CHASE_OUTCOME));
-    expect(formOf(ROLE.CUSTOMER_CARE).required).toEqual(['reply']);
+  it('offers the carrier and shipping clerk the answers the workflow branches on', () => {
+    expect(optionsOf(formOf(ROLE.SHIPPING).properties.carrierStatus)).toEqual(Object.values(CARRIER_STATUS));
+    expect(optionsOf(formOf(ROLE.SHIPPING_CLERK).properties.outcome)).toEqual(Object.values(CHASE_OUTCOME));
+    expect(formOf(ROLE.CARE_AGENT).required).toEqual(['reply']);
   });
 
-  it('lists review, production and pickup rows by order', () => {
-    for (const name of [ROLE.PRESCRIPTION_REVIEW, ROLE.PRODUCTION, ROLE.CARRIER_PICKUP]) {
+  it('lists review, manufacturing and shipping rows by order', () => {
+    for (const name of [ROLE.PRESCRIPTION_REVIEWER, ROLE.MANUFACTURING, ROLE.SHIPPING]) {
       const list = roleOf(name).list_schema as { 'x-lt-columns': { value: string }[] };
       expect(list['x-lt-columns'][0].value).toBe('{{metadata.orderId}}');
     }
   });
 
-  it('puts the order path on the Pace Board as review, production, then pickup', () => {
+  it('puts the order path on the Pace Board as review, manufacturing, then shipping', () => {
     const path = roles.filter((r) => r.ops_visible);
     expect(path.map((r) => [r.role, r.parent_role])).toEqual([
-      [ROLE.PRESCRIPTION_REVIEW, undefined],
-      [ROLE.PRODUCTION, ROLE.PRESCRIPTION_REVIEW],
-      [ROLE.CARRIER_PICKUP, ROLE.PRODUCTION],
+      [ROLE.PRESCRIPTION_REVIEWER, undefined],
+      [ROLE.MANUFACTURING, ROLE.PRESCRIPTION_REVIEWER],
+      [ROLE.SHIPPING, ROLE.MANUFACTURING],
     ]);
     for (const step of path) {
       expect(step.sla_minutes).toBeGreaterThan(0);
@@ -88,14 +88,14 @@ describe('roles', () => {
     }
   });
 
-  it('makes prescription review the home board', () => {
-    expect(roles.filter((r) => r.ops_home_default).map((r) => r.role)).toEqual([ROLE.PRESCRIPTION_REVIEW]);
+  it('makes the prescription reviewer the home board', () => {
+    expect(roles.filter((r) => r.ops_home_default).map((r) => r.role)).toEqual([ROLE.PRESCRIPTION_REVIEWER]);
   });
 
   it('feeds the side queues into the step they return to', () => {
-    expect(roleOf(ROLE.PRODUCTION).upstream_roles).toEqual([ROLE.ORDER_DESK]);
-    expect(roleOf(ROLE.CARRIER_PICKUP).upstream_roles).toEqual([ROLE.SHIPPING_DESK]);
-    for (const name of [ROLE.ORDER_DESK, ROLE.CUSTOMER_CARE, ROLE.SHIPPING_DESK]) {
+    expect(roleOf(ROLE.MANUFACTURING).upstream_roles).toEqual([ROLE.ORDER_CLERK]);
+    expect(roleOf(ROLE.SHIPPING).upstream_roles).toEqual([ROLE.SHIPPING_CLERK]);
+    for (const name of [ROLE.ORDER_CLERK, ROLE.CARE_AGENT, ROLE.SHIPPING_CLERK]) {
       expect(roleOf(name).ops_visible).toBeUndefined();
       expect(roleOf(name).sla_minutes).toBeGreaterThan(0);
     }
@@ -105,8 +105,8 @@ describe('roles', () => {
     for (const role of roles) expect(role).toMatchObject({ entity_facet: 'orderId', entity_state_source: 'role' });
   });
 
-  it('shows whether a person checked the prescription on each production row', () => {
-    const list = roleOf(ROLE.PRODUCTION).list_schema as { 'x-lt-columns': { value: string }[] };
+  it('shows whether a person checked the prescription on each manufacturing row', () => {
+    const list = roleOf(ROLE.MANUFACTURING).list_schema as { 'x-lt-columns': { value: string }[] };
     expect(list['x-lt-columns'].map((c) => c.value)).toEqual(expect.arrayContaining(['{{metadata.confidence}}', '{{metadata.reviewed}}']));
   });
 });

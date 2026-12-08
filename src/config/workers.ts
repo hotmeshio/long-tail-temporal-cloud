@@ -9,8 +9,8 @@ export const workers: NonNullable<LTStartConfig['workers']> = [
     workflow: WORKFLOW.EYEGLASS_ORDER_REQUEST,
     config: {
       invocable: true,
-      description: 'Take an eyeglass order from its prescription through production at a site to the carrier pickup',
-      invocationRoles: [ROLE.ORDER_DESK],
+      description: 'Take an eyeglass order from its prescription through manufacturing at a site to the carrier pickup',
+      invocationRoles: [ROLE.ORDER_CLERK],
       inputSchema: {
         type: 'object',
         properties: {
@@ -31,7 +31,7 @@ export const workers: NonNullable<LTStartConfig['workers']> = [
               { value: PRESCRIPTION_QUALITY.FAINT, label: 'Faint fax' },
             ],
           },
-          timeout: { type: 'string', title: 'Site deadline, such as 7d', default: WAIT_TIMEOUT.PRODUCTION },
+          timeout: { type: 'string', title: 'Site deadline, such as 7d', default: WAIT_TIMEOUT.MANUFACTURING },
         },
         required: ['orderId'],
       },

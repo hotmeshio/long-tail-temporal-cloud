@@ -9,9 +9,9 @@ describe('workers', () => {
   const entry = workers.find((w) => w.workflow === WORKFLOW.EYEGLASS_ORDER_REQUEST)!;
   const schema = entry.config!.inputSchema as { required: string[]; properties: Record<string, { default?: string; 'x-lt-options'?: { value: string }[] }> };
 
-  it('registers the order workflow as invocable by the order desk', () => {
+  it('registers the order workflow as invocable by the order clerk', () => {
     expect(entry.taskQueue).toBe(TASK_QUEUE);
-    expect(entry.config).toMatchObject({ invocable: true, invocationRoles: [ROLE.ORDER_DESK] });
+    expect(entry.config).toMatchObject({ invocable: true, invocationRoles: [ROLE.ORDER_CLERK] });
   });
 
   it('asks only for the order id and defaults the rest', () => {
