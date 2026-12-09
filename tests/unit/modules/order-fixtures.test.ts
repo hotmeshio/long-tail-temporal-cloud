@@ -1,19 +1,23 @@
 import { CONFIDENCE_THRESHOLD, ORDER_DEFAULTS, PRESCRIPTION_QUALITY } from '../../../src/modules/constants';
 import {
-  CLEAR_PARSE, LENS_STOCK, ORDERS_WITHOUT_BLANK, PARSE_BY_ORDER, PARSE_BY_QUALITY, SAMPLE_ORDER_ID, SAMPLE_PRESCRIPTION, STORY_ORDER_IDS,
-  frameFileBody,
+  CLEAR_PARSE, LENS_STOCK, ORDERS_WITHOUT_BLANK, PARSE_BY_ORDER, PARSE_BY_QUALITY, SAMPLE_ORDER_ID, SAMPLE_PRESCRIPTION, SAMPLE_SALES_ORDER_ID,
+  STORY_SALES_ORDERS, frameFileBody,
 } from '../../../src/modules/order-fixtures';
 
 describe('order fixtures', () => {
-  it('tells the story with four orders, the sample first', () => {
-    expect(STORY_ORDER_IDS).toEqual(['A-1042', 'A-1043', 'A-1044', 'A-1045']);
-    expect(STORY_ORDER_IDS[0]).toBe(SAMPLE_ORDER_ID);
+  const storyOrderIds = STORY_SALES_ORDERS.flatMap((order) => order.items.map((item) => item.orderId));
+
+  it('tells the story with two sales orders of four orders, the sample first', () => {
+    expect(STORY_SALES_ORDERS.map((order) => order.salesOrderId)).toEqual([SAMPLE_SALES_ORDER_ID, 'S-1002']);
+    expect(storyOrderIds).toEqual(['A-1042', 'A-1043', 'A-1044', 'A-1045']);
+    expect(storyOrderIds[0]).toBe(SAMPLE_ORDER_ID);
+    expect(STORY_SALES_ORDERS[0].items.map((item) => item.quantity)).toEqual([2, 1]);
   });
 
   it('sends the sample order and three more to review, one story order among them', () => {
     expect(Object.keys(PARSE_BY_ORDER)).toEqual([SAMPLE_ORDER_ID, 'A-1048', 'A-1051', 'A-1054']);
     for (const parse of Object.values(PARSE_BY_ORDER)) expect(parse.confidence).toBeLessThan(CONFIDENCE_THRESHOLD);
-    expect(STORY_ORDER_IDS.filter((id) => id in PARSE_BY_ORDER)).toEqual([SAMPLE_ORDER_ID]);
+    expect(storyOrderIds.filter((id) => id in PARSE_BY_ORDER)).toEqual([SAMPLE_ORDER_ID]);
     expect(CLEAR_PARSE.confidence).toBeGreaterThanOrEqual(CONFIDENCE_THRESHOLD);
   });
 

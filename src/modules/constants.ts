@@ -15,7 +15,7 @@ export type Role = typeof ROLE[keyof typeof ROLE];
 export const ROLE_TYPE = { MEMBER: 'member' } as const;
 
 export const TASK_QUEUE = 'eyeglass-orders';
-export const WORKFLOW = { EYEGLASS_ORDER_REQUEST: 'eyeglassOrderRequest' } as const;
+export const WORKFLOW = { SALES_ORDER_REQUEST: 'salesOrderRequest', PREPARE_ITEM: 'prepareItem' } as const;
 
 export const ESCALATION_TYPE = {
   PRESCRIPTION_REVIEW: 'prescription-review',
@@ -62,6 +62,9 @@ export const ORDER_DEFAULTS = {
   CARRIER: 'Acme Freight',
 } as const;
 
+/** The printers a sales order is made on unless it names others. */
+export const PROFILE_DEFAULTS = { PRINTER_MODEL: 'P1S', FILAMENT: 'PLA', NOZZLE: '0.4' } as const;
+
 /** The prescription copy an order can be invoked with; the stand-in parser reads each one its own way. */
 export const PRESCRIPTION_QUALITY = {
   CLEAN: 'clean',
@@ -91,8 +94,13 @@ export const CHASE_AFTER = '48 hours';
 /** A rebooked pickup gets one more wait. */
 export const MAX_PICKUP_ROUNDS = 2;
 
-export function workflowIdFor(orderId: string): string {
-  return `order-${orderId}`;
+export function workflowIdFor(salesOrderId: string): string {
+  return `sales-order-${salesOrderId}`;
+}
+
+/** One item's preparation, a child of its sales order's run. */
+export function itemWorkflowId(salesOrderWorkflowId: string, orderId: string): string {
+  return `${salesOrderWorkflowId}-${orderId}`;
 }
 
 export function orderFilePath(orderId: string, name: string): string {
@@ -111,18 +119,23 @@ export function blankKey(orderId: string): string {
   return `blank-${orderId}`;
 }
 
-/** The signal key a site resolves an order's wait by. */
-export function manufacturingKey(orderId: string): string {
-  return `manufacturing-${orderId}`;
+/** The signal key a site resolves a sales order's wait by. */
+export function manufacturingKey(salesOrderId: string): string {
+  return `manufacturing-${salesOrderId}`;
+}
+
+/** How the site finds one item's file among the sales order's files: `A-1042-frame`. */
+export function fileAlias(orderId: string, as: AssetName): string {
+  return `${orderId}-${as}`;
 }
 
 /** The signal key a carrier scan resolves by. A rebooked pickup waits under a numbered key. */
-export function pickupKey(orderId: string, round = 1): string {
-  return round === 1 ? `shipping-${orderId}` : `shipping-${orderId}-${round}`;
+export function pickupKey(salesOrderId: string, round = 1): string {
+  return round === 1 ? `shipping-${salesOrderId}` : `shipping-${salesOrderId}-${round}`;
 }
 
-export function chaseKey(orderId: string): string {
-  return `carrier-chase-${orderId}`;
+export function chaseKey(salesOrderId: string): string {
+  return `carrier-chase-${salesOrderId}`;
 }
 
 export const LOG_EVENTS = {

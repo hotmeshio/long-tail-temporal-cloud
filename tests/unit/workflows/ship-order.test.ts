@@ -4,7 +4,7 @@ vi.mock('@hotmeshio/long-tail-temporal/workflow', () => ({ conditional }));
 import { CARRIER_STATUS, CHASE_OUTCOME, CHASE_REASON, ORDER_STATUS, ROLE, WAIT_TIMEOUT } from '../../../src/modules/constants';
 import { chaseCarrier, shipOrder } from '../../../src/workflows/ship-order';
 
-const BOOKING = { orderId: 'A-1042', carrier: 'Acme Freight', bookingRef: 'BK-311' };
+const BOOKING = { salesOrderId: 'S-1001', carrier: 'Acme Freight', bookingRef: 'BK-311' };
 const scan = (carrierStatus: string) => ({ carrierStatus, scannedAt: '2026-01-01T00:00:00Z' });
 const REBOOKED = { outcome: CHASE_OUTCOME.REBOOKED, pickupAt: '2026-01-02T00:00:00Z' };
 const keys = () => conditional.mock.calls.map((call) => call[0]);
@@ -16,7 +16,7 @@ describe('shipOrder', () => {
     conditional.mockResolvedValueOnce(scan(CARRIER_STATUS.PICKED_UP));
     expect(await shipOrder(BOOKING)).toBe(ORDER_STATUS.SHIPPED);
     const [key, wait] = conditional.mock.calls[0];
-    expect(key).toBe('shipping-A-1042');
+    expect(key).toBe('shipping-S-1001');
     expect(wait).toMatchObject({ role: ROLE.SHIPPING, signalKey: key, timeout: WAIT_TIMEOUT.PICKUP, metadata: BOOKING });
   });
 
@@ -34,7 +34,7 @@ describe('shipOrder', () => {
   it('chases an overdue pickup and waits again under a new key once rebooked', async () => {
     conditional.mockResolvedValueOnce(false).mockResolvedValueOnce(REBOOKED).mockResolvedValueOnce(scan(CARRIER_STATUS.PICKED_UP));
     expect(await shipOrder(BOOKING)).toBe(ORDER_STATUS.SHIPPED);
-    expect(keys()).toEqual(['shipping-A-1042', 'carrier-chase-A-1042', 'shipping-A-1042-2']);
+    expect(keys()).toEqual(['shipping-S-1001', 'carrier-chase-S-1001', 'shipping-S-1001-2']);
   });
 
   it('ends as cancelled when the shipping clerk cancels the shipment', async () => {
@@ -56,11 +56,11 @@ describe('shipOrder', () => {
 });
 
 describe('chaseCarrier', () => {
-  it('opens a shipping clerk row for the order and returns the answer', async () => {
+  it('opens a shipping clerk row for the sales order and returns the answer', async () => {
     conditional.mockResolvedValueOnce(REBOOKED);
-    expect(await chaseCarrier('A-1042')).toBe(REBOOKED);
+    expect(await chaseCarrier('S-1001')).toBe(REBOOKED);
     const [key, wait] = conditional.mock.calls[0];
-    expect(key).toBe('carrier-chase-A-1042');
-    expect(wait).toMatchObject({ role: ROLE.SHIPPING_CLERK, metadata: { orderId: 'A-1042', reason: CHASE_REASON }, timeout: WAIT_TIMEOUT.CHASE });
+    expect(key).toBe('carrier-chase-S-1001');
+    expect(wait).toMatchObject({ role: ROLE.SHIPPING_CLERK, metadata: { salesOrderId: 'S-1001', reason: CHASE_REASON }, timeout: WAIT_TIMEOUT.CHASE });
   });
 });

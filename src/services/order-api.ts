@@ -1,6 +1,6 @@
 import { requestApi } from '../lib/api-request';
-import { WORKFLOW, workflowIdFor, type Role } from '../modules/constants';
-import type { EyeglassOrderInput, EyeglassOrderResult } from '../types/order';
+import { WORKFLOW, itemWorkflowId, workflowIdFor, type Role } from '../modules/constants';
+import type { SalesOrderInput, SalesOrderResult } from '../types/order';
 import type { AdminLogin } from './bot-key';
 
 export interface WaitRow { id: string; status: string; role: string }
@@ -9,40 +9,45 @@ export interface Polling { timeoutMs: number; pollMs: number }
 const STATUS_PENDING = 'pending';
 const STATE_COMPLETED = 'completed';
 
-interface WorkflowRead { state?: string; result?: { data: EyeglassOrderResult } | null }
+interface WorkflowRead { state?: string; result?: { data: SalesOrderResult } | null }
 
 export async function signInAdmin(url: string, admin: AdminLogin): Promise<string> {
   const { token } = await requestApi<{ token: string }>(url, { method: 'POST', path: '/api/auth/login', body: admin });
   return token;
 }
 
-/** Start an order under the workflow id its order id names. */
-export async function startOrder(url: string, token: string, input: EyeglassOrderInput): Promise<string> {
-  const workflowId = workflowIdFor(input.orderId);
+/** Start a sales order under the workflow id its sales order id names. */
+export async function startSalesOrder(url: string, token: string, input: SalesOrderInput): Promise<string> {
+  const workflowId = workflowIdFor(input.salesOrderId);
   await requestApi(url, {
     method: 'POST',
-    path: `/api/workflows/${WORKFLOW.EYEGLASS_ORDER_REQUEST}/invoke`,
+    path: `/api/workflows/${WORKFLOW.SALES_ORDER_REQUEST}/invoke`,
     token,
     body: { workflowId, data: input },
   });
   return workflowId;
 }
 
-/** Every row the order has opened, in any status. */
-export async function listWaits(url: string, token: string, orderId: string): Promise<WaitRow[]> {
-  const listed = await requestApi<{ escalations?: WaitRow[] }>(url, {
-    method: 'GET',
-    path: `/api/escalations/by-workflow/${workflowIdFor(orderId)}`,
-    token,
-  });
+/** A sales order and the orders its items run under, so every row it opens can be listed. */
+export interface SalesOrderRef { salesOrderId: string; orderIds: string[] }
+
+async function rowsOfRun(url: string, token: string, workflowId: string): Promise<WaitRow[]> {
+  const listed = await requestApi<{ escalations?: WaitRow[] }>(url, { method: 'GET', path: `/api/escalations/by-workflow/${workflowId}`, token });
   return listed?.escalations ?? [];
 }
 
-/** Wait for the order to park on a pending row, in one role when a role is named. */
-export async function awaitPendingWait(url: string, token: string, orderId: string, polling: Polling, role?: Role): Promise<WaitRow> {
+/** Every row the sales order and its item runs have opened, in any status. */
+export async function listWaits(url: string, token: string, ref: SalesOrderRef): Promise<WaitRow[]> {
+  const parent = workflowIdFor(ref.salesOrderId);
+  const runs = [parent, ...ref.orderIds.map((orderId) => itemWorkflowId(parent, orderId))];
+  return (await Promise.all(runs.map((run) => rowsOfRun(url, token, run)))).flat();
+}
+
+/** Wait for the sales order to park on a pending row, in one role when a role is named. */
+export async function awaitPendingWait(url: string, token: string, ref: SalesOrderRef, polling: Polling, role?: Role): Promise<WaitRow> {
   const where = role ? `the ${role} queue` : 'a queue';
-  return waitUntil(`order ${orderId} to reach ${where}`, polling, async () => {
-    const rows = await listWaits(url, token, orderId);
+  return waitUntil(`sales order ${ref.salesOrderId} to reach ${where}`, polling, async () => {
+    const rows = await listWaits(url, token, ref);
     return rows.find((row) => row.status === STATUS_PENDING && (!role || row.role === role));
   });
 }
@@ -57,8 +62,8 @@ export async function resolveWait(url: string, token: string, signalKey: string,
   });
 }
 
-export async function awaitOrderResult(url: string, token: string, orderId: string, polling: Polling): Promise<EyeglassOrderResult> {
-  const workflowId = workflowIdFor(orderId);
+export async function awaitSalesOrderResult(url: string, token: string, salesOrderId: string, polling: Polling): Promise<SalesOrderResult> {
+  const workflowId = workflowIdFor(salesOrderId);
   return waitUntil(`workflow ${workflowId} to complete`, polling, async () => {
     const read = await requestApi<WorkflowRead>(url, { method: 'GET', path: `/api/workflows/${workflowId}/result`, token });
     return read?.state === STATE_COMPLETED ? read.result?.data : undefined;

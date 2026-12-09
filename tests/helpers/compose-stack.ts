@@ -44,11 +44,11 @@ export async function waitFor<T>(what: string, read: () => Promise<T | undefined
   }
 }
 
-export function uniqueOrderId(): string {
-  return `T-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+export function uniqueSalesOrderId(): string {
+  return `S-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
-/** The order's pending row in one role. */
+/** The run's pending row in one role. */
 export async function pendingRow(admin: Caller, workflowId: string, role: string) {
   return waitFor(`the ${role} row`, async () => {
     const { data } = await admin('GET', `/api/escalations/by-workflow/${workflowId}`);
@@ -56,11 +56,16 @@ export async function pendingRow(admin: Caller, workflowId: string, role: string
   });
 }
 
-/** Start an order and return its workflow id and the pending manufacturing row. */
-export async function startOrder(admin: Caller, orderId: string, extra: Record<string, unknown> = {}) {
-  const workflowId = workflowIdFor(orderId);
-  const started = await admin('POST', `/api/workflows/${WORKFLOW.EYEGLASS_ORDER_REQUEST}/invoke`, {
-    workflowId, data: { orderId, ...extra },
+/** A sales order of two clearly read items, three units in all, named after the sales order. */
+export function storyItems(salesOrderId: string) {
+  return [{ orderId: `${salesOrderId}-A`, quantity: 2 }, { orderId: `${salesOrderId}-B`, quantity: 1 }];
+}
+
+/** Start a sales order and return its workflow id and the pending manufacturing row. */
+export async function startSalesOrder(admin: Caller, salesOrderId: string, extra: Record<string, unknown> = {}) {
+  const workflowId = workflowIdFor(salesOrderId);
+  const started = await admin('POST', `/api/workflows/${WORKFLOW.SALES_ORDER_REQUEST}/invoke`, {
+    workflowId, data: { salesOrderId, items: storyItems(salesOrderId), ...extra },
   });
   if (started.status !== 200) throw new Error(`invoke failed: ${started.status} ${JSON.stringify(started.data)}`);
   return { workflowId, escalation: await pendingRow(admin, workflowId, ROLE.MANUFACTURING) };

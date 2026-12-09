@@ -40,45 +40,83 @@ export interface LensBlank {
 }
 
 export interface Booking {
-  orderId: string;
+  salesOrderId: string;
   carrier: string;
   bookingRef: string;
 }
 
-export interface EyeglassOrderInput {
+/** What every printer serving a sales order must have. The site reserves printers by it. */
+export interface ManufacturingProfile {
+  printerModel: string;
+  filament: string;
+  nozzle: string;
+}
+
+/** One line of a sales order: an order and how many copies of it to make. */
+export interface SalesOrderItemInput {
   orderId: string;
+  quantity: number;
   frameStyle?: string;
   lensMaterial?: string;
   coating?: string;
-  carrier?: string;
   /** The prescription copy to read; omitted, the order id decides. */
   prescriptionQuality?: PrescriptionQuality | null;
-  /** How long the order waits for a site, such as 7d. */
+}
+
+export interface SalesOrderInput {
+  salesOrderId: string;
+  items: SalesOrderItemInput[];
+  carrier?: string;
+  profile?: Partial<ManufacturingProfile>;
+  /** How long the sales order waits for a site, such as 7d. */
   timeout?: string;
 }
 
-/** What a site receives when it claims the manufacturing row. The site repo declares the same shape. */
-export interface ManufacturingOrder {
+/** One item of a manufacturing row, as a site reads it. The site repo declares the same shape. */
+export interface ManufacturingItem {
   orderId: string;
+  quantity: number;
   frameStyle: string;
   lensMaterial: string;
   coating: string;
   lotNumber: string;
   prescription: Prescription;
-  signalKey: string;
   assets: { as: AssetName; sha256: string; size: number }[];
 }
 
-/** What a site reports when the glasses are packed. The site repo declares the same shape. */
+/** An item ready for manufacturing, with the stored files a site downloads. */
+export interface PreparedItem extends ManufacturingItem {
+  files: { frame: StoredFile; prescription: StoredFile };
+  confidence: number;
+  reviewed: boolean;
+}
+
+/** How one item's preparation ended: ready, or stopped with the order's status. */
+export type PrepareResult =
+  | { prepared: true; item: PreparedItem }
+  | { prepared: false; orderId: string; status: OrderStatus };
+
+/** What a site receives when it claims the manufacturing row. The site repo declares the same shape. */
+export interface SalesOrder {
+  salesOrderId: string;
+  profile: ManufacturingProfile;
+  signalKey: string;
+  items: ManufacturingItem[];
+}
+
+/** What a site reports when the sales order's bag is collated. The site repo declares the same shape. */
 export interface ManufacturingOutcome {
   completed: boolean;
   site: string;
-  binKey?: string;
-  destination?: string;
+  salesOrderId?: string;
+  bagKey?: string;
+  units?: string[];
   notes?: string;
 }
 
-export interface EyeglassOrderResult {
-  orderId: string;
+export interface SalesOrderResult {
+  salesOrderId: string;
   status: OrderStatus;
+  /** The items that stopped before manufacturing, with why. */
+  stopped?: Array<{ orderId: string; status: OrderStatus }>;
 }

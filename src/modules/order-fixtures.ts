@@ -4,7 +4,13 @@ import type { LensBlank, Prescription, PrescriptionParse } from '../types/order'
 // The sample data the stand-in parser, stock check and carrier booking answer from.
 
 export const SAMPLE_ORDER_ID = 'A-1042';
-export const STORY_ORDER_IDS = ['A-1042', 'A-1043', 'A-1044', 'A-1045'] as const;
+export const SAMPLE_SALES_ORDER_ID = 'S-1001';
+
+/** The story's sales orders: one waits on a prescription review, the other on a lens blank. */
+export const STORY_SALES_ORDERS = [
+  { salesOrderId: 'S-1001', items: [{ orderId: 'A-1042', quantity: 2 }, { orderId: 'A-1043', quantity: 1 }] },
+  { salesOrderId: 'S-1002', items: [{ orderId: 'A-1044', quantity: 1 }, { orderId: 'A-1045', quantity: 1 }] },
+] as const;
 
 export const SAMPLE_PRESCRIPTION: Prescription = {
   right: { sphere: -2.25, cylinder: -0.75, axis: 170, add: 1.5 },
@@ -93,8 +99,8 @@ export const LENS_STOCK: LensBlank[] = [
 export const ORDERS_WITHOUT_BLANK: string[] = ['A-1044'];
 
 export const BOOKING_PREFIX = 'BK-';
-export const BOOKING_REF_BY_ORDER: Record<string, string> = {
-  [SAMPLE_ORDER_ID]: 'BK-311',
+export const BOOKING_REF_BY_SALES_ORDER: Record<string, string> = {
+  [SAMPLE_SALES_ORDER_ID]: 'BK-311',
 };
 export const BOOKING_REF_FALLBACK = 'BK-100';
 

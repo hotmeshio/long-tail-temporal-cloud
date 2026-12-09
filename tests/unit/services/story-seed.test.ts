@@ -1,5 +1,5 @@
 import { BOT, ROLE } from '../../../src/modules/constants';
-import { STORY_ORDER_IDS } from '../../../src/modules/order-fixtures';
+import { STORY_SALES_ORDERS } from '../../../src/modules/order-fixtures';
 import { SMOKE_OUTCOME } from '../../../src/services/handoff-smoke';
 import { seedStory } from '../../../src/services/story-seed';
 import { stubFetch, type StubbedCall } from '../../helpers/fetch-stub';
@@ -7,28 +7,41 @@ import { stubFetch, type StubbedCall } from '../../helpers/fetch-stub';
 const URL_BASE = 'http://lt.test';
 const ADMIN = { username: 'superadmin', password: 'pw' };
 const FAST = { timeoutMs: 200, pollMs: 1 };
-const PARKS_IN: Record<string, string> = {
-  'A-1042': ROLE.PRESCRIPTION_REVIEWER, 'A-1043': ROLE.MANUFACTURING, 'A-1044': ROLE.ORDER_CLERK, 'A-1045': ROLE.MANUFACTURING,
-};
+const SALES_ORDER_IDS = STORY_SALES_ORDERS.map((order) => order.salesOrderId);
+/** Where each story sales order waits: an item's review, an item's lens blank. */
+const PARKS_IN: Record<string, string> = { 'S-1001': ROLE.PRESCRIPTION_REVIEWER, 'S-1002': ROLE.ORDER_CLERK };
 const pending = (role: string) => ({ id: `e-${role}`, status: 'pending', role });
-const orderOf = (call: StubbedCall) => call.url.split('/order-')[1];
+const none = { body: { escalations: [] } };
+const salesOrderOf = (call: StubbedCall) => call.url.split('/sales-order-')[1].match(/^S-\d+/)![0];
 
-/** A stack where an order has rows only once it is started, and manufacturing moves on once reported. */
-function stack(existing: string[] = []) {
+/**
+ * A stack where a sales order has rows only once it is started. The parent run
+ * holds the manufacturing and shipping rows; the first item run holds a review
+ * or a lens blank row.
+ */
+function stack(existing: string[] = [], parksIn: Record<string, string> = PARKS_IN) {
   const there = new Set(existing);
   const reported = new Set<string>();
+  const parentRoute = (call: StubbedCall) => {
+    const id = salesOrderOf(call);
+    if (!there.has(id)) return none;
+    if (reported.has(id)) return { body: { escalations: [{ ...pending(ROLE.MANUFACTURING), status: 'resolved' }, pending(ROLE.SHIPPING)] } };
+    return parksIn[id] === ROLE.MANUFACTURING ? { body: { escalations: [pending(ROLE.MANUFACTURING)] } } : none;
+  };
+  const itemRoute = (call: StubbedCall) => {
+    const id = salesOrderOf(call);
+    return there.has(id) && parksIn[id] !== ROLE.MANUFACTURING ? { body: { escalations: [pending(parksIn[id])] } } : none;
+  };
   return stubFetch({
     'POST /api/auth/login': { body: { token: 'jwt' } },
-    'POST /api/workflows/eyeglassOrderRequest/invoke': (call) => {
-      there.add((call.body as { data: { orderId: string } }).data.orderId);
+    'POST /api/workflows/salesOrderRequest/invoke': (call) => {
+      there.add((call.body as { data: { salesOrderId: string } }).data.salesOrderId);
       return { body: {} };
     },
-    ...Object.fromEntries(STORY_ORDER_IDS.map((id) => [`GET /api/escalations/by-workflow/order-${id}`, (call: StubbedCall) => {
-      const orderId = orderOf(call);
-      if (!there.has(orderId)) return { body: { escalations: [] } };
-      if (reported.has(orderId)) return { body: { escalations: [{ ...pending(ROLE.MANUFACTURING), status: 'resolved' }, pending(ROLE.SHIPPING)] } };
-      return { body: { escalations: [pending(PARKS_IN[orderId])] } };
-    }])),
+    ...Object.fromEntries(STORY_SALES_ORDERS.flatMap(({ salesOrderId, items }) => [
+      [`GET /api/escalations/by-workflow/sales-order-${salesOrderId}`, parentRoute],
+      ...items.map((item, i) => [`GET /api/escalations/by-workflow/sales-order-${salesOrderId}-${item.orderId}`, i === 0 ? itemRoute : () => none]),
+    ])),
     'GET /api/bot-accounts': { body: [{ id: 'bot-1', external_id: BOT.SMOKE }] },
     'POST /api/bot-accounts/bot-1/roles': { status: 201, body: {} },
     'POST /api/bot-accounts/bot-1/api-keys': { body: { id: 'k1', rawKey: 'lt_bot_smoke' } },
@@ -44,48 +57,57 @@ const invokes = (calls: StubbedCall[]) => calls.filter((c) => c.url.endsWith('/i
 afterEach(() => vi.unstubAllGlobals());
 
 describe('seedStory', () => {
-  it('starts the four story orders and reports where each waits', async () => {
+  it('starts the story sales orders and reports where each waits', async () => {
     const { calls } = stack();
-    expect(await seedStory(URL_BASE, ADMIN, FAST)).toEqual(STORY_ORDER_IDS.map((orderId) => ({ orderId, started: true, waitingIn: PARKS_IN[orderId] })));
-    expect(invokes(calls).map((c) => c.body)).toEqual(STORY_ORDER_IDS.map((orderId) => ({ workflowId: `order-${orderId}`, data: { orderId } })));
+    expect(await seedStory(URL_BASE, ADMIN, FAST))
+      .toEqual(SALES_ORDER_IDS.map((salesOrderId) => ({ salesOrderId, started: true, waitingIn: PARKS_IN[salesOrderId] })));
+    expect(invokes(calls).map((c) => c.body)).toEqual(STORY_SALES_ORDERS.map(({ salesOrderId, items }) => ({
+      workflowId: `sales-order-${salesOrderId}`, data: { salesOrderId, items },
+    })));
   });
 
   it('starts nothing on a second run', async () => {
-    const { calls } = stack([...STORY_ORDER_IDS]);
+    const { calls } = stack([...SALES_ORDER_IDS]);
     const story = await seedStory(URL_BASE, ADMIN, FAST);
     expect(invokes(calls)).toHaveLength(0);
     expect(story.every((order) => !order.started)).toBe(true);
   });
 
-  it('starts only the orders that are not there yet', async () => {
-    const { calls } = stack(['A-1042', 'A-1043']);
+  it('starts only the sales orders that are not there yet', async () => {
+    const { calls } = stack(['S-1001']);
     const story = await seedStory(URL_BASE, ADMIN, FAST);
-    expect(invokes(calls)).toHaveLength(2);
-    expect(story.filter((order) => order.started).map((order) => order.orderId)).toEqual(['A-1044', 'A-1045']);
+    expect(invokes(calls)).toHaveLength(1);
+    expect(story.filter((order) => order.started).map((order) => order.salesOrderId)).toEqual(['S-1002']);
   });
 
-  it('reports manufacturing for a named order, which then waits for the carrier', async () => {
-    const { calls } = stack();
-    const story = await seedStory(URL_BASE, ADMIN, { ...FAST, reportManufacturing: ['A-1045'] });
-    expect(story.find((order) => order.orderId === 'A-1045')?.waitingIn).toBe(ROLE.SHIPPING);
-    expect(story.find((order) => order.orderId === 'A-1043')?.waitingIn).toBe(ROLE.MANUFACTURING);
+  it('reports manufacturing for a named sales order, which then waits for the carrier', async () => {
+    const { calls } = stack([], { ...PARKS_IN, 'S-1002': ROLE.MANUFACTURING });
+    const story = await seedStory(URL_BASE, ADMIN, { ...FAST, reportManufacturing: ['S-1002'] });
+    expect(story.find((order) => order.salesOrderId === 'S-1002')?.waitingIn).toBe(ROLE.SHIPPING);
+    expect(story.find((order) => order.salesOrderId === 'S-1001')?.waitingIn).toBe(ROLE.PRESCRIPTION_REVIEWER);
     const resolve = calls.find((c) => c.url.endsWith('/resolve-by-signal-key'));
-    expect(resolve).toMatchObject({ authorization: 'Bearer lt_bot_smoke', body: { signalKey: 'manufacturing-A-1045', resolverPayload: SMOKE_OUTCOME } });
+    expect(resolve).toMatchObject({
+      authorization: 'Bearer lt_bot_smoke',
+      body: { signalKey: 'manufacturing-S-1002', resolverPayload: { ...SMOKE_OUTCOME, salesOrderId: 'S-1002' } },
+    });
   });
 
-  it('leaves a named order alone when it waits somewhere other than manufacturing', async () => {
+  it('leaves a named sales order alone when it waits somewhere other than manufacturing', async () => {
     const { calls } = stack();
-    await seedStory(URL_BASE, ADMIN, { ...FAST, reportManufacturing: ['A-1042'] });
+    await seedStory(URL_BASE, ADMIN, { ...FAST, reportManufacturing: ['S-1001'] });
     expect(calls.some((c) => c.url.endsWith('/resolve-by-signal-key'))).toBe(false);
   });
 
-  it('times out when an order never parks', async () => {
+  it('times out when a sales order never parks', async () => {
     stubFetch({
       'POST /api/auth/login': { body: { token: 'jwt' } },
-      'POST /api/workflows/eyeglassOrderRequest/invoke': { body: {} },
-      ...Object.fromEntries(STORY_ORDER_IDS.map((id) => [`GET /api/escalations/by-workflow/order-${id}`, { body: { escalations: [] } }])),
+      'POST /api/workflows/salesOrderRequest/invoke': { body: {} },
+      ...Object.fromEntries(STORY_SALES_ORDERS.flatMap(({ salesOrderId, items }) => [
+        [`GET /api/escalations/by-workflow/sales-order-${salesOrderId}`, none],
+        ...items.map((item) => [`GET /api/escalations/by-workflow/sales-order-${salesOrderId}-${item.orderId}`, none]),
+      ])),
     });
-    await expect(seedStory(URL_BASE, ADMIN, { timeoutMs: 5, pollMs: 1 })).rejects.toThrow('waiting for order A-1042 to reach a queue');
+    await expect(seedStory(URL_BASE, ADMIN, { timeoutMs: 5, pollMs: 1 })).rejects.toThrow('waiting for sales order S-1001 to reach a queue');
   });
 
   it('fails when the admin cannot sign in', async () => {
