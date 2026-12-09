@@ -13,7 +13,7 @@ async function main(): Promise<void> {
     username: envStr(process.env, 'LT_ADMIN_USER', 'superadmin'),
     password: envRequired(process.env, 'LT_ADMIN_PASSWORD'),
   });
-  console.log(`order ${result.orderId}: ${result.status}`);
+  console.log(`sales order ${result.salesOrderId}: ${result.status}`);
 }
 
 main().catch((err) => {

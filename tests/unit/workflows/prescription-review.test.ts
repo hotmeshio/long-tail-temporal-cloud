@@ -8,7 +8,8 @@ import { reviewPrescription } from '../../../src/workflows/prescription-review';
 
 const PARSE = PARSE_BY_ORDER[SAMPLE_ORDER_ID];
 const PDF = 'orders/A-1042/prescription.pdf';
-const review = () => reviewPrescription(SAMPLE_ORDER_ID, PARSE, PDF);
+const ORDER = { orderId: SAMPLE_ORDER_ID, salesOrderId: 'S-1001' };
+const review = () => reviewPrescription(ORDER, PARSE, PDF);
 
 beforeEach(() => { conditional.mockReset(); });
 
@@ -19,7 +20,7 @@ describe('reviewPrescription', () => {
     const [key, wait] = conditional.mock.calls[0];
     expect(key).toBe('review-order-A-1042');
     expect(wait).toMatchObject({
-      role: ROLE.PRESCRIPTION_REVIEWER, metadata: { orderId: SAMPLE_ORDER_ID, confidence: PARSE.confidence },
+      role: ROLE.PRESCRIPTION_REVIEWER, metadata: { ...ORDER, confidence: PARSE.confidence },
       files: [{ path: PDF, as: ASSET.PRESCRIPTION }], schemaVersion: REVIEW_SCHEMA_VERSION, withResolution: true,
     });
     expect(wait.envelope.formDefaults).toMatchObject({ orderId: SAMPLE_ORDER_ID, summary: PARSE.summary, pd: PARSE.values.pd, left: PARSE.values.left });
@@ -48,7 +49,7 @@ describe('reviewPrescription', () => {
     expect(await review()).toEqual({ confirmed: false, status: ORDER_STATUS.CLEARER_COPY });
     const [key, wait] = conditional.mock.calls[1];
     expect(key).toBe('copy-order-A-1042');
-    expect(wait).toMatchObject({ role: ROLE.CARE_AGENT, metadata: { orderId: SAMPLE_ORDER_ID }, envelope: { formDefaults: { orderId: SAMPLE_ORDER_ID } } });
+    expect(wait).toMatchObject({ role: ROLE.CARE_AGENT, metadata: ORDER, envelope: { formDefaults: { orderId: SAMPLE_ORDER_ID } } });
   });
 
   it('sends a withdrawn review to the care agent, then ends as cancelled', async () => {

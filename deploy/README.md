@@ -72,7 +72,7 @@ claude mcp add --transport http cloud https://cloud.example.com/mcp
 
 Then `/mcp`, choose the server, and authenticate.
 
-Then run one order through the handoff:
+Then run one sales order through the handoff:
 
 ```bash
 LT_URL=https://cloud.example.com LT_ADMIN_PASSWORD=... npm run smoke
@@ -105,7 +105,7 @@ Set these repository variables:
 
 Pushing a tag such as `v0.1.0` runs `.github/workflows/deploy.yml`: tests, `cdk deploy --all` on an ARM runner, then `npm run smoke` against the deployed site.
 
-The smoke run starts an order and resolves it within about a second as its own bot, `handoff-smoke`. A connected site polls the same queue and can claim that order in the same second.
+The smoke run starts a sales order of one item and resolves it within about a second as its own bot, `handoff-smoke`. A connected site polls the same queue and can claim that sales order in the same second.
 
 The deploy role holds `AdministratorAccess`, which CloudFormation needs to create the resources above. In an account shared with other systems, replace it with a policy scoped to these stacks.
 

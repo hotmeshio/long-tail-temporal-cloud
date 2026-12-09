@@ -58,7 +58,7 @@ describe('roles', () => {
   it('asks a site for what the manufacturing outcome carries', () => {
     const form = formOf(ROLE.MANUFACTURING);
     expect(form.required).toEqual(['completed', 'site']);
-    expect(Object.keys(form.properties)).toEqual(['completed', 'site', 'binKey', 'destination', 'notes']);
+    expect(Object.keys(form.properties)).toEqual(['completed', 'site', 'bagKey', 'units', 'notes']);
   });
 
   it('offers the carrier and shipping clerk the answers the workflow branches on', () => {
@@ -67,11 +67,10 @@ describe('roles', () => {
     expect(formOf(ROLE.CARE_AGENT).required).toEqual(['reply']);
   });
 
-  it('lists review, manufacturing and shipping rows by order', () => {
-    for (const name of [ROLE.PRESCRIPTION_REVIEWER, ROLE.MANUFACTURING, ROLE.SHIPPING]) {
-      const list = roleOf(name).list_schema as { 'x-lt-columns': { value: string }[] };
-      expect(list['x-lt-columns'][0].value).toBe('{{metadata.orderId}}');
-    }
+  it('lists review rows by order, and manufacturing and shipping rows by sales order', () => {
+    const firstColumn = (name: string) => (roleOf(name).list_schema as { 'x-lt-columns': { value: string }[] })['x-lt-columns'][0].value;
+    expect(firstColumn(ROLE.PRESCRIPTION_REVIEWER)).toBe('{{metadata.orderId}}');
+    for (const name of [ROLE.MANUFACTURING, ROLE.SHIPPING]) expect(firstColumn(name)).toBe('{{metadata.salesOrderId}}');
   });
 
   it('puts the order path on the Pace Board as review, manufacturing, then shipping', () => {
@@ -101,12 +100,16 @@ describe('roles', () => {
     }
   });
 
-  it('follows each order across every queue by its order id', () => {
-    for (const role of roles) expect(role).toMatchObject({ entity_facet: 'orderId', entity_state_source: 'role' });
+  it('follows each order by its order id, and each sales order from manufacturing on by its sales order id', () => {
+    const bySalesOrder: string[] = [ROLE.MANUFACTURING, ROLE.SHIPPING, ROLE.SHIPPING_CLERK];
+    for (const role of roles) {
+      const facet = bySalesOrder.includes(role.role) ? 'salesOrderId' : 'orderId';
+      expect(role).toMatchObject({ entity_facet: facet, entity_state_source: 'role' });
+    }
   });
 
-  it('shows whether a person checked the prescription on each manufacturing row', () => {
+  it('shows the units, the orders and whether a person checked a prescription on each manufacturing row', () => {
     const list = roleOf(ROLE.MANUFACTURING).list_schema as { 'x-lt-columns': { value: string }[] };
-    expect(list['x-lt-columns'].map((c) => c.value)).toEqual(expect.arrayContaining(['{{metadata.confidence}}', '{{metadata.reviewed}}']));
+    expect(list['x-lt-columns'].map((c) => c.value)).toEqual(expect.arrayContaining(['{{metadata.units}}', '{{metadata.orders}}', '{{metadata.reviewed}}']));
   });
 });

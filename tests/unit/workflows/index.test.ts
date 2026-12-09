@@ -5,7 +5,7 @@ import { WORKFLOW } from '../../../src/modules/constants';
 import * as workflows from '../../../src/workflows';
 
 describe('workflows', () => {
-  it('exports the order workflow and its invocable entry', () => {
-    expect(Object.keys(workflows).sort()).toEqual(['eyeglassOrder', WORKFLOW.EYEGLASS_ORDER_REQUEST].sort());
+  it('exports the sales order workflow, its invocable entry and the item child', () => {
+    expect(Object.keys(workflows).sort()).toEqual(['salesOrder', WORKFLOW.SALES_ORDER_REQUEST, WORKFLOW.PREPARE_ITEM].sort());
   });
 });

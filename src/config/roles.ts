@@ -9,6 +9,7 @@ const eye = (title: string, bind: string) => ({ type: 'number', title, 'x-lt-bin
 
 /** Every queue follows the order through its rows. */
 const ORDER = { entity_facet: 'orderId', entity_state_source: 'role' } as const;
+const SALES_ORDER = { entity_facet: 'salesOrderId', entity_state_source: 'role' } as const;
 
 /** One step of the order's path on the Pace Board: its prior step and its targets. */
 const step = (after: string | null, slaMinutes: number, perHour: number, workers = 1) => ({
@@ -112,12 +113,12 @@ export const ORDER_DESK_FORM = {
 export const MANUFACTURING_FORM = {
   title: 'Report manufacturing',
   required: ['completed', 'site'],
-  'x-lt-order': ['completed', 'site', 'binKey', 'destination', 'notes'],
+  'x-lt-order': ['completed', 'site', 'bagKey', 'units', 'notes'],
   properties: {
     completed: { type: 'boolean', title: 'Completed', default: true },
     site: { type: 'string', title: 'Site' },
-    binKey: { type: 'string', title: 'Bin' },
-    destination: { type: 'string', title: 'Destination' },
+    bagKey: { type: 'string', title: 'Bag' },
+    units: { type: 'array', title: 'Units in the bag', items: { type: 'string' } },
     notes: { type: 'string', format: 'textarea', title: 'Notes' },
   },
 };
@@ -125,10 +126,10 @@ export const MANUFACTURING_FORM = {
 export const MANUFACTURING_LIST = {
   'x-lt-layout': 'facet-table',
   'x-lt-columns': [
-    { label: 'Order', value: '{{metadata.orderId}}', priority: 1 },
-    { label: 'Frame', value: '{{metadata.frameStyle}}', priority: 2 },
-    { label: 'Lens blank lot', value: '{{metadata.lotNumber}}', priority: 2 },
-    { label: 'Parse confidence', value: '{{metadata.confidence}}', priority: 2 },
+    { label: 'Sales order', value: '{{metadata.salesOrderId}}', priority: 1 },
+    { label: 'Units', value: '{{metadata.units}}', priority: 1 },
+    { label: 'Orders', value: '{{metadata.orders}}', priority: 2 },
+    { label: 'Printer', value: '{{metadata.printerModel}}', priority: 2 },
     { label: 'Checked by a person', value: '{{metadata.reviewed}}', priority: 2 },
     { label: 'Claimed by', value: '{{escalation.assigned_to}}', format: 'user', priority: 2 },
     { label: 'Waiting', value: '{{escalation.created_at}}', format: 'age' },
@@ -161,7 +162,7 @@ export const CARRIER_PICKUP_FORM = {
 export const CARRIER_PICKUP_LIST = {
   'x-lt-layout': 'facet-table',
   'x-lt-columns': [
-    { label: 'Order', value: '{{metadata.orderId}}', priority: 1 },
+    { label: 'Sales order', value: '{{metadata.salesOrderId}}', priority: 1 },
     { label: 'Carrier', value: '{{metadata.carrier}}', priority: 2 },
     { label: 'Booking', value: '{{metadata.bookingRef}}', priority: 2 },
     { label: 'Waiting', value: '{{escalation.created_at}}', format: 'age' },
@@ -226,10 +227,10 @@ export const roles: LTRoleConfig[] = [
   {
     role: ROLE.MANUFACTURING,
     title: 'Manufacturing',
-    description: 'Orders waiting for a manufacturer to make them',
+    description: 'Sales orders waiting for a manufacturer to make them',
     form_schema: MANUFACTURING_FORM,
     list_schema: MANUFACTURING_LIST,
-    ...ORDER,
+    ...SALES_ORDER,
     ...step(ROLE.PRESCRIPTION_REVIEWER, 120, 4),
     upstream_roles: [ROLE.ORDER_CLERK],
   },
@@ -238,7 +239,7 @@ export const roles: LTRoleConfig[] = [
     title: 'Shipping',
     form_schema: CARRIER_PICKUP_FORM,
     list_schema: CARRIER_PICKUP_LIST,
-    ...ORDER,
+    ...SALES_ORDER,
     ...step(ROLE.MANUFACTURING, 24 * 60, 4),
     upstream_roles: [ROLE.SHIPPING_CLERK],
   },
@@ -246,7 +247,7 @@ export const roles: LTRoleConfig[] = [
     role: ROLE.SHIPPING_CLERK,
     title: 'Shipping clerk',
     form_schema: SHIPPING_DESK_FORM,
-    ...ORDER,
+    ...SALES_ORDER,
     ...aside(4 * 60),
   },
 ];

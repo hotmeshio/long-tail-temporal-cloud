@@ -22,8 +22,9 @@ export type ReviewOutcome =
   | { confirmed: false; status: OrderStatus };
 
 /** Put a low-confidence parse in front of a reviewer and wait for the decision. */
-export async function reviewPrescription(orderId: string, parse: PrescriptionParse, pdfPath: string): Promise<ReviewOutcome> {
+export async function reviewPrescription(order: { orderId: string; salesOrderId: string }, parse: PrescriptionParse, pdfPath: string): Promise<ReviewOutcome> {
   const { workflowId } = workflowInfo();
+  const { orderId } = order;
   const { confidence, summary, values, scores } = parse;
 
   const review = await conditional<ReviewAnswer>(reviewKey(workflowId), {
@@ -31,7 +32,7 @@ export async function reviewPrescription(orderId: string, parse: PrescriptionPar
     type: ESCALATION_TYPE.PRESCRIPTION_REVIEW,
     priority: REVIEW_PRIORITY,
     description: `${orderId} needs a prescription review`,
-    metadata: { orderId, confidence },
+    metadata: { ...order, confidence },
     envelope: { formDefaults: { orderId, confidence, summary, ...values }, confidence: scores },
     files: [{ path: pdfPath, as: ASSET.PRESCRIPTION }],
     timeout: WAIT_TIMEOUT.REVIEW,
@@ -41,11 +42,11 @@ export async function reviewPrescription(orderId: string, parse: PrescriptionPar
 
   if (review === false) return { confirmed: false, status: ORDER_STATUS.EXPIRED };
   if (review === null) {
-    await askForNewCopy(workflowId, orderId, `${orderId} needs a new prescription copy: withdrawn from review`);
+    await askForNewCopy(workflowId, order, `${orderId} needs a new prescription copy: withdrawn from review`);
     return { confirmed: false, status: ORDER_STATUS.CANCELLED };
   }
   if (review.decision !== REVIEW_DECISION.APPROVE) {
-    await askForNewCopy(workflowId, orderId, `${orderId} needs a clearer prescription`);
+    await askForNewCopy(workflowId, order, `${orderId} needs a clearer prescription`);
     return { confirmed: false, status: ORDER_STATUS.CLEARER_COPY };
   }
   const { right, left, pd } = review;
@@ -53,12 +54,12 @@ export async function reviewPrescription(orderId: string, parse: PrescriptionPar
 }
 
 /** The care agent asks the customer for a new copy and records the reply. */
-async function askForNewCopy(workflowId: string, orderId: string, description: string): Promise<void> {
+async function askForNewCopy(workflowId: string, order: { orderId: string; salesOrderId: string }, description: string): Promise<void> {
   await conditional<{ reply: string }>(newCopyKey(workflowId), {
     role: ROLE.CARE_AGENT,
     type: ESCALATION_TYPE.NEW_COPY,
     description,
-    metadata: { orderId },
-    envelope: { formDefaults: { orderId } },
+    metadata: { ...order },
+    envelope: { formDefaults: { orderId: order.orderId } },
   });
 }

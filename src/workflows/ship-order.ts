@@ -18,18 +18,18 @@ export interface ChaseAnswer {
   note?: string;
 }
 
-/** Wait for the carrier's pickup scan. An overdue pickup goes to the shipping clerk, and a rebooked one waits again. */
+/** Wait for the carrier's pickup scan of the sales order's bag. An overdue pickup goes to the shipping clerk, and a rebooked one waits again. */
 export async function shipOrder(booking: Booking): Promise<OrderStatus> {
-  const { orderId, carrier, bookingRef } = booking;
+  const { salesOrderId, carrier, bookingRef } = booking;
 
   for (let round = 1; round <= MAX_PICKUP_ROUNDS; round++) {
-    const key = pickupKey(orderId, round);
+    const key = pickupKey(salesOrderId, round);
     const pickup = await conditional<PickupScan>(key, {
       role: ROLE.SHIPPING,
       type: ESCALATION_TYPE.SHIPPING,
       subtype: ESCALATION_SUBTYPE.AWAITING_PICKUP,
-      description: `${orderId} needs shipping by ${carrier}`,
-      metadata: { orderId, carrier, bookingRef },
+      description: `${salesOrderId} needs shipping by ${carrier}`,
+      metadata: { salesOrderId, carrier, bookingRef },
       timeout: WAIT_TIMEOUT.PICKUP,
       signalKey: key,
     });
@@ -37,7 +37,7 @@ export async function shipOrder(booking: Booking): Promise<OrderStatus> {
     if (pickup === null) return ORDER_STATUS.CANCELLED;
     if (pickup) return pickup.carrierStatus === CARRIER_STATUS.PICKED_UP ? ORDER_STATUS.SHIPPED : ORDER_STATUS.REFUSED;
 
-    const call = await chaseCarrier(orderId);
+    const call = await chaseCarrier(salesOrderId);
     if (call === false) return ORDER_STATUS.EXPIRED;
     if (call === null || call.outcome !== CHASE_OUTCOME.REBOOKED) return ORDER_STATUS.CANCELLED;
   }
@@ -45,13 +45,13 @@ export async function shipOrder(booking: Booking): Promise<OrderStatus> {
 }
 
 /** The shipping clerk calls the carrier, then rebooks or cancels. */
-export async function chaseCarrier(orderId: string): Promise<ChaseAnswer | false | null> {
-  return conditional<ChaseAnswer>(chaseKey(orderId), {
+export async function chaseCarrier(salesOrderId: string): Promise<ChaseAnswer | false | null> {
+  return conditional<ChaseAnswer>(chaseKey(salesOrderId), {
     role: ROLE.SHIPPING_CLERK,
     type: ESCALATION_TYPE.SHIPPING,
     priority: CHASE_PRIORITY,
-    description: `${orderId} needs a carrier call: no pickup after ${CHASE_AFTER}`,
-    metadata: { orderId, reason: CHASE_REASON },
+    description: `${salesOrderId} needs a carrier call: no pickup after ${CHASE_AFTER}`,
+    metadata: { salesOrderId, reason: CHASE_REASON },
     timeout: WAIT_TIMEOUT.CHASE,
   });
 }
